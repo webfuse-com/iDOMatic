@@ -1,0 +1,29 @@
+<style>
+    .new::before { content: "New"; }
+    .required::after { content: "*"; }
+    .both::before { content: "("; }
+    .both::after { content: ")"; }
+    .alt::before { content: "\2605" / "Favorite"; }
+    .decorative::before { content: "\2192" / ""; }
+    .glyph::before { content: "\e900"; }
+    .glyph-text::before { content: "\e900 Home"; }
+    .whitespace::before { content: "   "; }
+    .attr::before { content: attr(data-label); }
+    .counter::before { content: counter(item) "."; }
+    .escaped::before { content: "a\"b / c"; }
+</style>
+<div id="TARGET">
+    <span class="new">Item</span>
+    <label class="required">Name</label>
+    <span class="both">aside</span>
+    <button class="alt"></button>
+    <span class="decorative">Next</span>
+    <i class="glyph"></i>
+    <span class="glyph-text"></span>
+    <span class="whitespace">Text</span>
+    <span class="attr" data-label="Attribute"></span>
+    <span class="counter">Item</span>
+    <span class="escaped"></span>
+    <input class="new">
+    <img class="new">
+</div>

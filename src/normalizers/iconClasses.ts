@@ -4,9 +4,12 @@ import {
     configurable,
     createImage,
     DEFAULT_LABEL_ATTRIBUTE_NAMES,
+    getGeneratedContent,
     getLabel,
     hasTagName,
     hasTextContent,
+    ICON_GLYPH_PATTERN,
+    PSEUDO_ELEMENTS,
     VOID_TAG_NAMES
 } from "./util.js";
 
@@ -18,6 +21,8 @@ const ICON_CLASS_DELIMITER: string = "-";
 export interface IconClassToImgSettings {
     // Icon font class prefixes, without delimiter (e.g., 'fa' for 'fa-house')
     iconClassPrefixes: readonly string[];
+    // Icon font glyphs generated before or after the element, where no icon class names the icon
+    iconGlyphs: boolean;
     // In order of precedence, over the icon name
     labelAttributeNames: readonly string[];
 }
@@ -25,6 +30,7 @@ export interface IconClassToImgSettings {
 
 export const DEFAULT_SETTINGS: Readonly<IconClassToImgSettings> = Object.freeze({
     iconClassPrefixes: Object.freeze([]),
+    iconGlyphs: true,
     labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES
 });
 
@@ -43,8 +49,19 @@ function getIconName(element: Element, iconClassPrefixes: readonly string[]): st
     return "";
 }
 
+function hasIconGlyph(element: Element): boolean {
+    return PSEUDO_ELEMENTS
+        .some((pseudoElement: string) => {
+            const text: string = getGeneratedContent(element, pseudoElement).text.trim();
+
+            // Glyphs only: text next to them is generated text
+            return !!text && !text.replace(ICON_GLYPH_PATTERN, "").trim();
+        });
+}
+
 function create(settings: Partial<IconClassToImgSettings>): TransformCallback {
     const iconClassPrefixes: readonly string[] = settings.iconClassPrefixes ?? DEFAULT_SETTINGS.iconClassPrefixes;
+    const iconGlyphs: boolean = settings.iconGlyphs ?? DEFAULT_SETTINGS.iconGlyphs;
     const labelAttributeNames: readonly string[] = settings.labelAttributeNames ?? DEFAULT_SETTINGS.labelAttributeNames;
 
     return (liveElement: Element, virtualElement: Element): void => {
@@ -56,7 +73,8 @@ function create(settings: Partial<IconClassToImgSettings>): TransformCallback {
 
         const iconName: string = getIconName(virtualElement, iconClassPrefixes);
 
-        if(!iconName) return;
+        // Off the live DOM: styles are computed for it only
+        if(!iconName && !(iconGlyphs && hasIconGlyph(liveElement))) return;
 
         // Off the live DOM: references resolve within the document, unaffected by transforms
         const alt: string = getLabel(liveElement, labelAttributeNames) ?? iconName;

@@ -1,3 +1,11 @@
+<style>
+    .glyph::before { content: "\e900"; }
+    .glyph-after::after { content: "\f015"; }
+    .glyph-supplementary::before { content: "\f0001"; }
+    .glyph-text::before { content: "\e900 Home"; }
+    .text::before { content: "New"; }
+    .counter::before { content: counter(item); }
+</style>
 <div id="TARGET">
     <i class="fa fa-house"></i>
     <i class="fa-solid fa-house" aria-label="Home"></i>
@@ -10,5 +18,14 @@
     <span class="fa-"></span>
     <input class="fa-search">
     <svg class="fa-svg"></svg>
+    <i class="glyph"></i>
+    <i class="glyph" aria-label="Glyph"></i>
+    <i class="glyph-after" title="After"></i>
+    <i class="glyph-supplementary" aria-label="Supplementary"></i>
+    <i class="glyph fa-house"></i>
+    <i class="glyph">Text</i>
+    <i class="glyph-text" aria-label="Ignored"></i>
+    <i class="text" aria-label="Ignored"></i>
+    <i class="counter" aria-label="Ignored"></i>
     <p id="reference">Referenced</p>
 </div>

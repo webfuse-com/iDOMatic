@@ -23,6 +23,10 @@ const TESTS = [
         name: "iconClasses",
         callbacks: [ [ "normalizers.iconClassToImg", { iconClassPrefixes: [ "fa", "icon" ] } ] ]
     },
+    {
+        name: "iconClasses.glyphsOff",
+        callbacks: [ [ "normalizers.iconClassToImg", { iconClassPrefixes: [ "fa", "icon" ], iconGlyphs: false } ] ]
+    }
 ];
 
 
