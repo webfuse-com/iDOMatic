@@ -4,6 +4,15 @@
   "author": "Thassilo M. Schiepanski",
   "type": "module",
   "description": "",
+  "main": "./dist.lib/api.js",
+  "types": "./dist.lib/types/api.d.ts",
+  "scripts": {
+    "build:lib": "npx esbuild \"./src/**/*.ts\" --outdir=./dist.lib/ --outbase=./src --platform=node --format=esm --target=es2022 --packages=external",
+    "build:lib:watch": "npm run build:lib -- --watch",
+    "build:browser": "npx esbuild ./src/api.browser.ts --outfile=./dist.browser/iDOMatic.js --bundle --external:jsdom",
+    "build:browser:watch": "npm run build:browser -- --watch",
+    "build:types": "npx tsc"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/webfuse-com/iDOMatic.git"
@@ -11,5 +20,9 @@
   "bugs": {
     "url": "https://github.com/webfuse-com/iDOMatic/issues"
   },
-  "homepage": "https://github.com/webfuse-com/iDOMatic#readme"
+  "homepage": "https://github.com/webfuse-com/iDOMatic#readme",
+  "devDependencies": {
+    "esbuild": "^0.28.0",
+    "typescript": "^6.0.3"
+  }
 }
