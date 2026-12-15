@@ -7,11 +7,14 @@
   "main": "./dist.lib/api.js",
   "types": "./dist.lib/types/api.d.ts",
   "scripts": {
+    "prepare": "husky",
     "build:lib": "npx esbuild \"./src/**/*.ts\" --outdir=./dist.lib/ --outbase=./src --platform=node --format=esm --target=es2022 --packages=external",
     "build:lib:watch": "npm run build:lib -- --watch",
     "build:browser": "npx esbuild ./src/api.browser.ts --outfile=./dist.browser/iDOMatic.js --bundle --external:jsdom",
     "build:browser:watch": "npm run build:browser -- --watch",
-    "build:types": "npx tsc"
+    "build:types": "npx tsc",
+    "build": "npm run build:lib && npm run build:types && npm run build:browser",
+    "test": ""
   },
   "repository": {
     "type": "git",
@@ -23,6 +26,7 @@
   "homepage": "https://github.com/webfuse-com/iDOMatic#readme",
   "devDependencies": {
     "esbuild": "^0.28.0",
+    "husky": "^9.1.7",
     "typescript": "^6.0.3"
   }
 }
