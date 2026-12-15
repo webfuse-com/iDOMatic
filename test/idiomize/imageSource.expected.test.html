@@ -1,0 +1,17 @@
+<div id="TARGET">
+    <!-- Sources as data URLs, and one candidate per set: selected the same on any machine and display -->
+    <img src="data:,density" srcset="data:,density 1x">
+    <img src="data:,width" srcset="data:,width 100w" sizes="50px">
+    <img srcset="data:,only 1x" src="data:,only">
+    <picture>
+        <source media="(min-width: 1px)" srcset="data:,picture">
+        <img src="data:,picture">
+    </picture>
+    <picture>
+        <source media="(max-width: 1px)" srcset="data:,unmatched">
+        <img src="data:,fallback">
+    </picture>
+    <img src="data:,plain">
+    <img src="relative.png">
+    <img>
+</div>

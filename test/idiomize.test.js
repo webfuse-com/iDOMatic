@@ -16,7 +16,7 @@ const TESTS = [
         callbacks: [ "normalizers.textLabelAttributes" ]
     },
     {
-        name: "svg",
+        name: "svgs",
         callbacks: [ "normalizers.svg" ]
     },
     {
@@ -34,7 +34,11 @@ const TESTS = [
     {
         name: "generatedText.withLabels",
         callbacks: [ "normalizers.generatedText", "normalizers.iconClasses", "normalizers.textLabelAttributes" ]
-    }
+    },
+    {
+        name: "imageSource",
+        callbacks: [ "normalizers.imageSource" ]
+    },
 ];
 
 
