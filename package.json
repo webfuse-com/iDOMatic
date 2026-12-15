@@ -1,0 +1,15 @@
+{
+  "name": "@webfuse-com/idomatic",
+  "version": "1.0.0",
+  "author": "Thassilo M. Schiepanski",
+  "type": "module",
+  "description": "",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/webfuse-com/iDOMatic.git"
+  },
+  "bugs": {
+    "url": "https://github.com/webfuse-com/iDOMatic/issues"
+  },
+  "homepage": "https://github.com/webfuse-com/iDOMatic#readme"
+}
