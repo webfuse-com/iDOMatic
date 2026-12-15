@@ -14,7 +14,8 @@
     "build:browser:watch": "npm run build:browser -- --watch",
     "build:types": "npx tsc",
     "build": "npm run build:lib && npm run build:types && npm run build:browser",
-    "test": ""
+    "test:filter": "node ./test/filter.test.js",
+    "test": "npm run test:filter"
   },
   "repository": {
     "type": "git",
@@ -27,6 +28,7 @@
   "devDependencies": {
     "esbuild": "^0.28.0",
     "husky": "^9.1.7",
+    "puppeteer": "^24.42.0",
     "typescript": "^6.0.3"
   }
 }
