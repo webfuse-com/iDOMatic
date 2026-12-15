@@ -1,0 +1,1 @@
+export { default as textLabelAttributes } from "./textLabelAttributes.js";

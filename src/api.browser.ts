@@ -1,5 +1,6 @@
 import { idiomize } from "./api.js";
 import * as filters from "./filters/index.js";
+import * as normalizers from "./normalizers/index.js";
 
 
 declare global {
@@ -7,6 +8,7 @@ declare global {
         idomatic: {
             idiomize: typeof idiomize;
             filters: typeof filters;
+            normalizers: typeof normalizers;
         };
     }
 }
@@ -14,5 +16,6 @@ declare global {
 
 window.idomatic = {
     idiomize,
-    filters
+    filters,
+    normalizers
 };

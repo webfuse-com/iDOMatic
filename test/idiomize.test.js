@@ -11,6 +11,10 @@ const TESTS = [
         callbacks: [ "filters.whitespace" ],
         verbatim: true
     },
+    {
+        name: "textLabelAttributes",
+        callbacks: [ "normalizers.textLabelAttributes" ]
+    },
 ];
 
 

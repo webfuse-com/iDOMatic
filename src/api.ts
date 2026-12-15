@@ -1,6 +1,7 @@
 export * from "./types.js";
 
 export * as filters from "./filters/index.js";
+export * as normalizers from "./normalizers/index.js";
 
 
 import { type TransformCallback, type TransformOptions } from "./types.js";

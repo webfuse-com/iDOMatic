@@ -1,0 +1,45 @@
+<div id="TARGET">
+    <button aria-label="Close">
+        Close
+    </button>
+    <button aria-label="Ignored">
+        Text
+    </button>
+    <span title="Title">
+        Title
+    </span>
+    <a aria-labelledby="reference missing" aria-label="Ignored" href="#">
+        Referenced
+    </a>
+    <a aria-labelledby="missing" title="Fallback" href="#">
+        Fallback
+    </a>
+    <span aria-label="Ignored">
+        <img alt="Alt">
+    </span>
+    <span aria-label="Label">
+        Label
+        <img>
+    </span>
+    <img aria-label="Image" alt="Image">
+    <img alt="Kept" title="Ignored">
+    <input aria-label="Void">
+    <script title="Raw">
+    </script>
+    <div>
+        <template shadowrootmode="open" shadowrootserializable="" shadowrootcustomelementregistry="">
+            <b id="shadowed">
+                Shadow
+            </b>
+            <button aria-labelledby="shadowed">
+                Shadow
+            </button>
+        </template>
+    </div>
+    <p id="reference">
+        Referenced
+    </p>
+    <b id="shadowed">
+        Outside
+    </b>
+</div>
