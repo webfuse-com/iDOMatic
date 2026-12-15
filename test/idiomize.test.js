@@ -16,8 +16,12 @@ const TESTS = [
         callbacks: [ "normalizers.textLabelAttributes" ]
     },
     {
-        name: "svgToImg",
+        name: "svgs",
         callbacks: [ "normalizers.svgToImg" ]
+    },
+    {
+        name: "iconClasses",
+        callbacks: [ [ "normalizers.iconClassToImg", { iconClassPrefixes: [ "fa", "icon" ] } ] ]
     },
 ];
 
@@ -85,8 +89,10 @@ test("idiomize()", async () => {
                         const library = window.idomatic;
 
                         // Functions cannot be passed into the page: resolved by path within the library
+                        // As path, or as [ path, settings ] for a callback compiled with custom settings
                         const callbacks = callbackPaths
-                            .map(path => {
+                            .map(entry => {
+                                const [ path, settings ] = Array.isArray(entry) ? entry : [ entry ];
                                 const callback = path
                                     .split(".")
                                     .reduce((scope, key) => scope?.[key], library);
@@ -95,7 +101,13 @@ test("idiomize()", async () => {
                                     throw new Error(`Unknown callback '${path}'`);
                                 }
 
-                                return callback;
+                                if(settings === undefined) return callback;
+
+                                if(typeof callback.withSettings !== "function") {
+                                    throw new Error(`Callback '${path}' takes no settings`);
+                                }
+
+                                return callback.withSettings(settings);
                             });
 
                         const dom = (
@@ -149,7 +161,7 @@ test("idiomize()", async () => {
                     return;
                 }
 
-                console.log(`\x1b[2m• '${reference.name}' (${(reference.callbacks ?? []).join(", ") || "no callbacks"})\x1b[0m`);
+                console.log(`\x1b[2m• '${reference.name}' (${(reference.callbacks ?? []).map(entry => Array.isArray(entry) ? `${entry[0]} (custom)` : entry).join(", ") || "no callbacks"})\x1b[0m`);
 
                 const actual = returnValue.result;
 

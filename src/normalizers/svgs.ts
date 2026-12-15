@@ -1,12 +1,11 @@
 import { type TransformCallback } from "../types.js";
-import { callMethod, getOwnerDocument, getTagName, readProperty } from "../util.dom.js";
-import { DEFAULT_LABEL_ATTRIBUTE_NAMES, getLabel } from "./util.js";
+import { callMethod, readProperty } from "../util.dom.js";
+import { configurable, createImage, DEFAULT_LABEL_ATTRIBUTE_NAMES, getLabel, hasTagName } from "./util.js";
 
 
 const SVG_TAG_NAME: string = "SVG";
 // Label elements within an SVG, in order of precedence
 const SVG_LABEL_TAG_NAMES: string[] = [ "title", "desc" ];
-const ALT_ATTRIBUTE_NAME: string = "alt";
 
 
 export interface SvgToImgSettings {
@@ -31,28 +30,22 @@ function getLabelElementText(svgElement: Element): string {
     return "";
 }
 
-
-/**
- * Replace an SVG by an image, its label as 'alt'.
- */
-export function withSettings(settings: Partial<SvgToImgSettings> = {}): TransformCallback {
+function create(settings: Partial<SvgToImgSettings>): TransformCallback {
     const labelAttributeNames: readonly string[] = settings.labelAttributeNames ?? DEFAULT_SETTINGS.labelAttributeNames;
 
     return (liveElement: Element, virtualElement: Element): Node | void => {
-        if(getTagName(virtualElement).toUpperCase() !== SVG_TAG_NAME) return;
+        if(!hasTagName(virtualElement, [ SVG_TAG_NAME ])) return;
 
         // Attributes off the live DOM: references resolve within the document, unaffected by transforms
         const label: string = getLabelElementText(virtualElement)
             || (getLabel(liveElement, labelAttributeNames) ?? "");
-        // Of the virtual DOM: replaced into it
-        const image: Element = callMethod<Element>(getOwnerDocument(virtualElement), "createElement", "img");
 
-        if(label) {
-            callMethod<void>(image, "setAttribute", ALT_ATTRIBUTE_NAME, label);
-        }
-
-        return image;
+        return createImage(virtualElement, label);
     };
 }
 
-export default withSettings();
+
+/**
+ * Replace an SVG by an image, its label as 'alt'.
+ */
+export default configurable<SvgToImgSettings>(create);
