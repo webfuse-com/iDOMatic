@@ -1,12 +1,8 @@
-export type FilterCallback = (liveElement: Element, virtualElement: Element) => Node | null | void;
+export type TransformCallback = (liveElement: Element, virtualElement: Element) => Node | null | void;
 
-export interface Filters {
-    whitespace: boolean;
-}
-
-export interface FilterOptions {
-    // Copy to filter instead of a fresh clone: the DOM itself to filter in place
+export interface TransformOptions {
+    // Copy to transform instead of a fresh clone: the DOM itself to transform in place
     virtualDOM?: Document | Element;
-    // Filter into same-origin frames
+    // Transform into same-origin frames
     crossFrame: boolean;
 }

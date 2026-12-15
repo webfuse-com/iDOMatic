@@ -4,10 +4,11 @@ import { join } from "path";
 import "./test.js";
 
 
-const TEST_NAME = "filter";
+const TEST_NAME = "idiomize";
 const TESTS = [
     {
         name: "whitespace",
+        callbacks: [ "filters.whitespace" ],
         verbatim: true
     },
 ];
@@ -63,26 +64,44 @@ function normalizeHTML(html) {
 }
 
 
-test("filter()", async () => {
+test("idiomize()", async () => {
     await Promise.all(
         TESTS
             .map(async reference => {
                 const testFileURL = `file://${join(import.meta.dirname, TEST_NAME, `${reference.source ?? reference.name}.test.html`)}`;
 
-                const returnValue = await runBrowser(testFileURL, async () => {
+                const returnValue = await runBrowser(testFileURL, async (callbackPaths, options, inPlace) => {
                     const TARGET_ELEMENT_KEY = "TARGET";
 
                     try {
+                        const library = window.idomatic;
+
+                        // Functions cannot be passed into the page: resolved by path within the library
+                        const callbacks = callbackPaths
+                            .map(path => {
+                                const callback = path
+                                    .split(".")
+                                    .reduce((scope, key) => scope?.[key], library);
+
+                                if(typeof callback !== "function") {
+                                    throw new Error(`Unknown callback '${path}'`);
+                                }
+
+                                return callback;
+                            });
+
                         const dom = (
                             window[TARGET_ELEMENT_KEY]
                             ?? document.querySelector(`#${TARGET_ELEMENT_KEY}`)
                         )
                             ?? document;
-                        const filtered = window.idomatic.filter(
-                            dom
+                        const transformed = library.idiomize(
+                            dom,
+                            callbacks,
+                            inPlace ? { ...options, virtualDOM: dom } : options
                         );
 
-                        // Frame documents are filtered in place as well, yet not serialized along with the frame
+                        // Frame documents are transformed in place as well, yet not serialized along with the frame
                         const snapshot = element => {
                             const clone = element.cloneNode(true);
                             const cloneFrames = clone.querySelectorAll("iframe, frame");
@@ -98,7 +117,8 @@ test("filter()", async () => {
 
                         const wrapper = document.createElement('div');
 
-                        wrapper.appendChild(filtered);
+                        transformed
+                            && wrapper.appendChild(inPlace ? snapshot(transformed) : transformed);
 
                         return {
                             result: wrapper.getHTML({
@@ -110,15 +130,18 @@ test("filter()", async () => {
                             error: err?.message || String(err)
                         };
                     }
-                }, []);
+                }, [ reference.callbacks ?? [], reference.options ?? {}, !!reference.inPlace ]);
 
+                // Fail the case, not the remaining ones still running
                 if (returnValue.error) {
-                    console.error(`\x1b[31m${returnValue.error}\x1b[0m`);
+                    console.error(`\x1b[31m• '${reference.name}': ${returnValue.error}\x1b[0m`);
 
-                    process.exit(2);
+                    process.exitCode = 2;
+
+                    return;
                 }
 
-                console.log(`\x1b[2m• '${reference.name}'\x1b[0m`);
+                console.log(`\x1b[2m• '${reference.name}' (${(reference.callbacks ?? []).join(", ") || "no callbacks"})\x1b[0m`);
 
                 const actual = returnValue.result;
 
@@ -134,7 +157,7 @@ test("filter()", async () => {
                 assertEqual(
                     !reference.verbatim ? normalizeHTML(actual) : actual,
                     !reference.verbatim ? normalizeHTML(expected) : expected,
-                    "Invalid filtered DOM"
+                    `Invalid transformed DOM ('${reference.name}')`
                 );
             })
     );

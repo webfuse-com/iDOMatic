@@ -1,4 +1,4 @@
-import { type FilterCallback, type FilterOptions, type Filters } from "./types.js";
+import { type TransformCallback, type TransformOptions } from "./types.js";
 import {
     callMethod,
     cloneWithShadow,
@@ -7,30 +7,19 @@ import {
     getVirtualShadowRoot,
     readProperty
 } from "./util.dom.js";
-import whitespace from "./filters/whitespace.js";
 
 
-const DEFAULT_FILTERS: Filters = {
-    whitespace: true
-};
-const DEFAULT_FILTER_OPTIONS: FilterOptions = {
-    crossFrame: true
-};
 const FRAME_TAG_NAMES: string[] = [ "iframe", "frame" ];
 
-const FILTERS: Record<keyof Filters, FilterCallback> = {
-    whitespace
-};
 
-
-function filterDOM(
+function transformDOM(
     liveElement: Element,
     virtualElement: Element,
-    callback: FilterCallback,
+    callback: TransformCallback,
     isInPlace: boolean,
     // Applied once all elements are visited: in place, callbacks must not see the DOM change underneath them
     mutations: (() => void)[],
-    options: FilterOptions
+    options: TransformOptions
 ): Node | null | undefined {
     const replacement: Node | null | void = callback(liveElement, virtualElement);
 
@@ -43,12 +32,12 @@ function filterDOM(
 
     if(frameDocument && readProperty<Element | null>(frameDocument, "documentElement")) {
         if(isInPlace) {
-            filterWith(frameDocument, callback, { ...options, virtualDOM: frameDocument });
+            transformWith(frameDocument, callback, { ...options, virtualDOM: frameDocument });
         } else {
-            const filteredFrameRoot: Node | null = filterWith(frameDocument, callback, { ...options, virtualDOM: undefined });
+            const transformedFrameRoot: Node | null = transformWith(frameDocument, callback, { ...options, virtualDOM: undefined });
 
-            if(filteredFrameRoot) {
-                mutations.push(() => virtualElement.appendChild(filteredFrameRoot));
+            if(transformedFrameRoot) {
+                mutations.push(() => virtualElement.appendChild(transformedFrameRoot));
             }
         }
 
@@ -76,7 +65,7 @@ function filterDOM(
     pairChildren(liveElement, virtualElement);
 
     for(const [ liveElement, virtualElement ] of pairs) {
-        const replacement: Node | null | undefined = filterDOM(
+        const replacement: Node | null | undefined = transformDOM(
             liveElement,
             virtualElement,
             callback,
@@ -95,10 +84,10 @@ function filterDOM(
     return undefined;
 }
 
-function filterWith(
+export function transformWith(
     dom: Document | Element,
-    callback: FilterCallback,
-    options: FilterOptions
+    callback: TransformCallback,
+    options: TransformOptions
 ): Node | null {
     const { virtualDOM } = options;
 
@@ -119,7 +108,7 @@ function filterWith(
     const isInPlace: boolean = (virtualRoot === liveRoot);
     const mutations: (() => void)[] = [];
 
-    const replacement: Node | null | undefined = filterDOM(
+    const replacement: Node | null | undefined = transformDOM(
         liveRoot,
         virtualRoot,
         callback,
@@ -133,33 +122,4 @@ function filterWith(
     }
 
     return (replacement === undefined) ? virtualRoot : replacement;
-}
-
-
-export function filter(
-    dom: Document | Element,
-    filters: Partial<Filters> = {},
-    options: Partial<FilterOptions> = {}
-): Node | null {
-    const effectiveFilters: Filters = {
-        ...DEFAULT_FILTERS,
-        ...(filters ?? {})
-    };
-    const effectiveOptions: FilterOptions = {
-        ...DEFAULT_FILTER_OPTIONS,
-        ...(options ?? {})
-    };
-
-    const callbacks: FilterCallback[] = (Object.keys(FILTERS) as (keyof Filters)[])
-        .filter((name: keyof Filters) => effectiveFilters[name])
-        .map((name: keyof Filters) => FILTERS[name]);
-
-    return filterWith(dom, (liveElement: Element, virtualElement: Element): Node | null | void => {
-        for(const callback of callbacks) {
-            const replacement: Node | null | void = callback(liveElement, virtualElement);
-
-            // Replaced or removed: nothing left for the remaining filters
-            if(replacement !== undefined) return replacement;
-        }
-    }, effectiveOptions);
 }

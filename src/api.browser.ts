@@ -1,15 +1,18 @@
-import { filter } from "./filter.js";
+import { idiomize } from "./api.js";
+import * as filters from "./filters/index.js";
 
 
 declare global {
     interface Window {
         idomatic: {
-            filter: typeof filter;
+            idiomize: typeof idiomize;
+            filters: typeof filters;
         };
     }
 }
 
 
 window.idomatic = {
-    filter
+    idiomize,
+    filters
 };

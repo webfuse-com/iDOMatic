@@ -14,8 +14,8 @@
     "build:browser:watch": "npm run build:browser -- --watch",
     "build:types": "npx tsc",
     "build": "npm run build:lib && npm run build:types && npm run build:browser",
-    "test:filter": "node ./test/filter.test.js",
-    "test": "npm run test:filter"
+    "test:idiomize": "node ./test/idiomize.test.js",
+    "test": "npm run test:idiomize"
   },
   "repository": {
     "type": "git",

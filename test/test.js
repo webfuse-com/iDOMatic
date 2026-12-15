@@ -10,12 +10,16 @@ const HEADLESS = !ARGS.includes("--no-headless");
 const KEEPALIVE = ARGS.includes("--keepalive");
 const NO_HEADLESS_TIMEOUT = ARGS.includes("--timeout") ? parseInt(ARGS[ARGS.indexOf("--timeout") + 1]) : 2000;
 const CONCURRENCY = ARGS.includes("--concurrency") ? parseInt(ARGS[ARGS.indexOf("--concurrency") + 1]) : 4;
+const DEFAULT_VIEWPORT = [ 800, 600 ];
+const LIBRARY_PATH = join(import.meta.dirname, "../dist.browser/iDOMatic.js");
 
-const activeBrowsers = new Set();
 const pendingBrowserSlots = [];
- 
+
 let hasError = false;
 let runningBrowsers = 0;
+// Shared by all runs: each runs in a context of its own
+let browserPromise = null;
+let librarySourcePromise = null;
 
 
 async function acquireBrowserSlot() {
@@ -34,16 +38,39 @@ function releaseBrowserSlot() {
     next ? next() : runningBrowsers--;
 }
 
-async function cleanupBrowsers() {
-    for(const browser of activeBrowsers) {
-        try {
-            await browser.close();
-        } catch (err) {
-            console.error(err);
-        }
-    }
+function getBrowser() {
+    browserPromise ??= puppeteer.launch({
+        args: [
+            `--window-size=${DEFAULT_VIEWPORT[0]},${DEFAULT_VIEWPORT[1]}`,
+            '--allow-file-access-from-files',
+            '--disable-web-security'
+        ],
+        defaultViewport: null,
+        headless: HEADLESS
+    });
 
-    activeBrowsers.clear();
+    return browserPromise;
+}
+
+function getLibrarySource() {
+    librarySourcePromise ??= readFile(LIBRARY_PATH)
+        .then(source => source.toString());
+
+    return librarySourcePromise;
+}
+
+async function cleanupBrowsers() {
+    if(!browserPromise) return;
+
+    const browser = browserPromise;
+
+    browserPromise = null;
+
+    try {
+        await (await browser).close();
+    } catch (err) {
+        console.error(err);
+    }
 }
 
 function wrapAssertion(cb, entry) {
@@ -68,32 +95,22 @@ function wrapAssertion(cb, entry) {
 }
 
 async function runBrowserInSlot(url, inPageCallback, inPageCallbackArgs = [], options = {}) {
-    const optionsWithDefaults = {
-        viewport: [ 800, 600 ],
-
-        ...options
-    };
-
-    const browser = await puppeteer.launch({
-        args: [
-            `--window-size=${optionsWithDefaults.viewport[0]},${optionsWithDefaults.viewport[1]}`,
-            '--allow-file-access-from-files',
-            '--disable-web-security'
-        ],
-        defaultViewport: null,
-        headless: HEADLESS
-    });
-
-    activeBrowsers.add(browser);
+    const browser = await getBrowser();
+    const context = await browser.createBrowserContext();
 
     try {
-        const page = (await browser.pages())[0];
+        const page = await context.newPage();
 
         page.on("pageerror", err => console.error(err));
 
-        await page.evaluateOnNewDocument(
-            (await readFile(join(import.meta.dirname, "../dist.browser/iDOMatic.js"))).toString()
-        );
+        if(options.viewport) {
+            await page.setViewport({
+                width: options.viewport[0],
+                height: options.viewport[1]
+            });
+        }
+
+        await page.evaluateOnNewDocument(await getLibrarySource());
 
         await page.goto(url, {
             waitUntil: "load"
@@ -103,17 +120,14 @@ async function runBrowserInSlot(url, inPageCallback, inPageCallbackArgs = [], op
 
         !KEEPALIVE
             && await new Promise(r => setTimeout(async () => {
-                await browser.close();
-                activeBrowsers.delete(browser);
+                await context.close();
                 r();
             }, HEADLESS ? 0 : NO_HEADLESS_TIMEOUT));
 
         return result;
     } catch(err) {
         try {
-            await browser.close();
-
-            activeBrowsers.delete(browser);
+            await context.close();
         } catch (err) {
             console.error(err);
         }
@@ -149,6 +163,10 @@ global.test = async function(title, cb) {
     console.debug(`\x1b[2mRan ${Math.round(Date.now() - t0)}ms.\x1b[0m`);
 
     hasError && (process.exitCode = 1);
+
+    // The shared browser would keep the process alive
+    !KEEPALIVE
+        && await cleanupBrowsers();
 }
 
 global.runBrowser = async function(...args) {
