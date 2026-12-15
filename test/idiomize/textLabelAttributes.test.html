@@ -16,6 +16,24 @@
             <button aria-labelledby="shadowed"></button>
         </template>
     </div>
+    <button aria-label="Close"><i aria-label="Icon"></i></button>
+    <a title="Link" href="#"><span><b title="Bold"></b></span></a>
+    <button aria-label="Close"><i class="unlabelled"></i></button>
+    <button class="reflected"></button>
+    <button class="reflected-empty" title="Fallback"></button>
+    <div class="reflected-host">
+        <template shadowrootmode="open">
+            <button></button>
+        </template>
+    </div>
     <p id="reference">Referenced</p>
     <b id="shadowed">Outside</b>
+    <span class="reflected-label">Reflected</span>
+    <span class="reflected-empty-label"> </span>
 </div>
+<script>
+    // References set from script: across the shadow boundary as well
+    document.querySelector(".reflected").ariaLabelledByElements = [ document.querySelector(".reflected-label") ];
+    document.querySelector(".reflected-empty").ariaLabelledByElements = [ document.querySelector(".reflected-empty-label") ];
+    document.querySelector(".reflected-host").shadowRoot.querySelector("button").ariaLabelledByElements = [ document.querySelector(".reflected-label") ];
+</script>

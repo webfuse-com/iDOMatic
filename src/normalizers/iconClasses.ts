@@ -52,7 +52,7 @@ function create(settings: Partial<IconClassToImgSettings>): TransformCallback {
 
         // Constant-time check first: the text check walks the subtree
         if(readProperty<number>(virtualElement, "childElementCount")) return;
-        if(hasTextContent(virtualElement)) return;
+        if(hasTextContent(virtualElement, labelAttributeNames)) return;
 
         const iconName: string = getIconName(virtualElement, iconClassPrefixes);
 

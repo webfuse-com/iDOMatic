@@ -49,7 +49,7 @@ function create(settings: Partial<TextLabelAttributesSettings>): TransformCallba
 
         if(hasTagName(virtualElement, VOID_TAG_NAMES)) return;
 
-        if(!hasTextContent(virtualElement)) {
+        if(!hasTextContent(virtualElement, labelAttributeNames)) {
             callMethod<void>(virtualElement, "prepend", label);
         }
     };

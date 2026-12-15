@@ -36,10 +36,45 @@
             </button>
         </template>
     </div>
+    <button aria-label="Close">
+        <i aria-label="Icon">
+            Icon
+        </i>
+    </button>
+    <a title="Link" href="#">
+        <span>
+            <b title="Bold">
+                Bold
+            </b>
+        </span>
+    </a>
+    <button aria-label="Close">
+        Close
+        <i class="unlabelled">
+        </i>
+    </button>
+    <button class="reflected" aria-labelledby="">
+        Reflected
+    </button>
+    <button class="reflected-empty" title="Fallback" aria-labelledby="">
+        Fallback
+    </button>
+    <div class="reflected-host">
+        <template shadowrootmode="open" shadowrootserializable="" shadowrootcustomelementregistry="">
+            <button aria-labelledby="">
+                Reflected
+            </button>
+        </template>
+    </div>
     <p id="reference">
         Referenced
     </p>
     <b id="shadowed">
         Outside
     </b>
+    <span class="reflected-label">
+        Reflected
+    </span>
+    <span class="reflected-empty-label">
+    </span>
 </div>
