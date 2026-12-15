@@ -1,0 +1,52 @@
+<div id="TARGET">
+    <input class="typed" value="initial">
+    <input class="unchanged" value="same">
+    <input class="empty">
+    <input class="cleared" value="initial">
+    <input type="password" class="password">
+    <input type="range" class="range" min="0" max="10" value="5">
+    <input type="checkbox" class="checked">
+    <input type="checkbox" class="unchecked" checked>
+    <input type="checkbox" class="mixed">
+    <input type="checkbox" class="mixed-aria" aria-checked="false">
+    <input type="radio" name="radio" class="radio-initial" checked>
+    <input type="radio" name="radio" class="radio-current">
+    <textarea class="area">initial</textarea>
+    <select class="single">
+        <option>A</option>
+        <option selected>B</option>
+        <option>C</option>
+    </select>
+    <select class="multiple" multiple>
+        <option>A</option>
+        <option>B</option>
+    </select>
+    <form class="form">
+        <input class="required" required>
+        <input class="required-aria" required aria-invalid="false">
+        <input class="valid" type="email" required value="name@example.com">
+    </form>
+    <input class="untouched" required>
+</div>
+<script>
+    // State as set by the user: properties only
+    const query = selector => document.querySelector(selector);
+
+    query(".typed").value = "typed";
+    query(".empty").value = "typed";
+    query(".cleared").value = "";
+    query(".password").value = "secret";
+    query(".range").value = "8";
+    query(".checked").checked = true;
+    query(".unchecked").checked = false;
+    query(".mixed").indeterminate = true;
+    query(".mixed-aria").indeterminate = true;
+    query(".radio-current").checked = true;
+    query(".area").value = "typed";
+    query(".single").selectedIndex = 2;
+    query(".multiple").options[0].selected = true;
+    query(".multiple").options[1].selected = true;
+
+    // Attempted submit: user validity without user interaction
+    query(".form").requestSubmit();
+</script>

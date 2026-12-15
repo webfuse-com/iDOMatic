@@ -17,7 +17,7 @@ const TESTS = [
     },
     {
         name: "svgs",
-        callbacks: [ "normalizers.svg" ]
+        callbacks: [ "normalizers.svgs" ]
     },
     {
         name: "iconClasses",
@@ -38,6 +38,10 @@ const TESTS = [
     {
         name: "imageSource",
         callbacks: [ "normalizers.imageSource" ]
+    },
+    {
+        name: "formState",
+        callbacks: [ "normalizers.formState" ]
     },
 ];
 
