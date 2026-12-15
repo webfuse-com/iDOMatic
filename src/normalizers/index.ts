@@ -1,4 +1,4 @@
 export { default as generatedText } from "./generatedText.js";
-export { default as iconClassToImg } from "./iconClassToImg.js";
-export { default as svgToImg } from "./svgToImg.js";
+export { default as iconClasses } from "./iconClasses.js";
+export { default as svg } from "./svgs.js";
 export { default as textLabelAttributes } from "./textLabelAttributes.js";

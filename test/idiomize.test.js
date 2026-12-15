@@ -16,16 +16,24 @@ const TESTS = [
         callbacks: [ "normalizers.textLabelAttributes" ]
     },
     {
-        name: "svgs",
-        callbacks: [ "normalizers.svgToImg" ]
+        name: "svg",
+        callbacks: [ "normalizers.svg" ]
     },
     {
         name: "iconClasses",
-        callbacks: [ [ "normalizers.iconClassToImg", { iconClassPrefixes: [ "fa", "icon" ] } ] ]
+        callbacks: [ [ "normalizers.iconClasses", { iconClassPrefixes: [ "fa", "icon" ] } ] ]
     },
     {
         name: "iconClasses.glyphsOff",
-        callbacks: [ [ "normalizers.iconClassToImg", { iconClassPrefixes: [ "fa", "icon" ], iconGlyphs: false } ] ]
+        callbacks: [ [ "normalizers.iconClasses", { iconClassPrefixes: [ "fa", "icon" ], iconGlyphs: false } ] ]
+    },
+    {
+        name: "generatedText",
+        callbacks: [ "normalizers.generatedText" ]
+    },
+    {
+        name: "generatedText.withLabels",
+        callbacks: [ "normalizers.generatedText", "normalizers.iconClasses", "normalizers.textLabelAttributes" ]
     }
 ];
 
