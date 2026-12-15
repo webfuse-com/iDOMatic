@@ -1,0 +1,13 @@
+<div id="TARGET">
+    <svg><title>Title</title><circle r="1"></circle></svg>
+    <svg><desc>Description</desc></svg>
+    <svg><title>   </title><desc>Description</desc></svg>
+    <svg aria-label="Ignored"><title>Title</title></svg>
+    <svg><g><title>Nested</title></g></svg>
+    <svg aria-label="Label"></svg>
+    <svg aria-labelledby="reference" aria-label="Ignored"></svg>
+    <svg aria-labelledby="missing" title="Fallback"></svg>
+    <svg></svg>
+    <span><svg role="img" aria-label="Inside"></svg> text</span>
+    <p id="reference">Referenced</p>
+</div>

@@ -15,6 +15,10 @@ const TESTS = [
         name: "textLabelAttributes",
         callbacks: [ "normalizers.textLabelAttributes" ]
     },
+    {
+        name: "svgToImg",
+        callbacks: [ "normalizers.svgToImg" ]
+    },
 ];
 
 

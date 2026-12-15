@@ -1,5 +1,6 @@
 import { type TransformCallback } from "../types.js";
-import { callMethod, getOwnerDocument, getTagName, readProperty } from "../util.dom.js";
+import { callMethod, getTagName, readProperty } from "../util.dom.js";
+import { DEFAULT_LABEL_ATTRIBUTE_NAMES, getAttributeText, getLabel } from "./util.js";
 
 
 // Text that is not rendered as such: a label would become part of it
@@ -10,10 +11,6 @@ const VOID_TAG_NAMES: string[] = [
 const NON_RENDERED_TAG_NAMES: string[] = [ "HEAD", "LINK", "META", "NOSCRIPT", "SCRIPT", "STYLE", "TEMPLATE", "TITLE" ];
 const IMAGE_TAG_NAME: string = "IMG";
 const ALT_ATTRIBUTE_NAME: string = "alt";
-const LABELLEDBY_ATTRIBUTE_NAME: string = "aria-labelledby";
-
-const ID_SEPARATOR_PATTERN: RegExp = /\s+/;
-const SELECTOR_ESCAPE_PATTERN: RegExp = /["\\]/g;
 
 
 export interface TextLabelAttributesSettings {
@@ -23,20 +20,12 @@ export interface TextLabelAttributesSettings {
 
 
 export const DEFAULT_SETTINGS: Readonly<TextLabelAttributesSettings> = Object.freeze({
-    labelAttributeNames: Object.freeze([
-        "aria-labelledby",
-        "aria-label",
-        "title"
-    ])
+    labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES
 });
 
 
 function hasTagName(element: Element, tagNames: string[]): boolean {
     return tagNames.includes(getTagName(element).toUpperCase());
-}
-
-function getAttributeText(element: Element, attributeName: string): string {
-    return (callMethod<string | null>(element, "getAttribute", attributeName) ?? "").trim();
 }
 
 function hasRenderedText(node: Node): boolean {
@@ -63,44 +52,6 @@ function hasTextContent(element: Element): boolean {
     return hasRenderedText(element)
         || [ ...callMethod<HTMLCollectionOf<Element>>(element, "getElementsByTagName", IMAGE_TAG_NAME.toLowerCase()) ]
             .some((image: Element) => !!getAttributeText(image, ALT_ATTRIBUTE_NAME));
-}
-
-function getReferencedText(element: Element, id: string): string {
-    const selector: string = `[id="${id.replace(SELECTOR_ESCAPE_PATTERN, "\\$&")}"]`;
-    // Own tree first: IDs are scoped to their shadow tree
-    const scopes: Node[] = [ callMethod<Node>(element, "getRootNode"), getOwnerDocument(element) ];
-
-    for(const scope of scopes) {
-        for(const candidate of callMethod<NodeListOf<Element>>(scope, "querySelectorAll", selector)) {
-            const text: string = (readProperty<string | null>(candidate, "textContent") ?? "").trim();
-
-            if(text) return text;
-        }
-    }
-
-    return "";
-}
-
-function getLabel(element: Element, labelAttributeNames: readonly string[]): string | null {
-    for(const labelAttributeName of labelAttributeNames) {
-        // Lower case: attribute names are case-sensitive on non-HTML elements (e.g., SVG)
-        const attributeName: string = labelAttributeName.toLowerCase();
-        const value: string = getAttributeText(element, attributeName);
-
-        if(!value) continue;
-        if(attributeName !== LABELLEDBY_ATTRIBUTE_NAME) return value;
-
-        // Where no reference resolves to text, the next attribute takes over
-        const referencedText: string = value
-            .split(ID_SEPARATOR_PATTERN)
-            .map((id: string) => getReferencedText(element, id))
-            .filter(Boolean)
-            .join(" ");
-
-        if(referencedText) return referencedText;
-    }
-
-    return null;
 }
 
 
