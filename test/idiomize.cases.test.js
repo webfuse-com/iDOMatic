@@ -3,6 +3,10 @@ export default {
     // Filters
     filters: [
         {
+            name: "comment",
+            callbacks: [ "filters.comment" ]
+        },
+        {
             name: "emptyAttribute",
             callbacks: [ "filters.emptyAttribute" ]
         },
