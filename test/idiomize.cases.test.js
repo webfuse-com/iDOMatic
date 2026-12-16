@@ -1,0 +1,69 @@
+// Cases by group: pages and expected outcomes in a directory of the group's name, named after the cases
+export default {
+    // Filters
+    filters: [
+        {
+            name: "emptyAttribute",
+            callbacks: [ "filters.emptyAttribute" ]
+        },
+        {
+            name: "emptyNode",
+            callbacks: [ "filters.emptyNode" ],
+            verbatim: true
+        },
+        {
+            name: "whitespace",
+            callbacks: [ "filters.whitespace" ],
+            verbatim: true
+        }
+    ],
+    // Normalizers
+    normalizers: [
+        {
+            name: "clickSignal",
+            callbacks: [ "normalizers.clickSignal" ]
+        },
+        {
+            name: "formState",
+            callbacks: [ "normalizers.formState" ]
+        },
+        {
+            name: "generatedText",
+            callbacks: [ "normalizers.generatedText" ]
+        },
+        {
+            name: "generatedText.withLabels",
+            callbacks: [ "normalizers.generatedText", "normalizers.iconClass", "normalizers.textLabelAttribute" ]
+        },
+        {
+            name: "iconClass",
+            callbacks: [ [ "normalizers.iconClass", { iconClassPrefixes: [ "fa", "icon" ] } ] ]
+        },
+        {
+            name: "iconClass.glyphsOff",
+            callbacks: [ [ "normalizers.iconClass", { iconClassPrefixes: [ "fa", "icon" ], iconGlyphs: false } ] ]
+        },
+        {
+            name: "imageSource",
+            callbacks: [ "normalizers.imageSource" ]
+        },
+        {
+            name: "svg",
+            callbacks: [ "normalizers.svg" ]
+        },
+        {
+            name: "textLabelAttribute",
+            callbacks: [ "normalizers.textLabelAttribute" ]
+        },
+        {
+            name: "url",
+            callbacks: [ "normalizers.url" ]
+        }
+    ],
+    // API: without callbacks
+    api: [
+        {
+            name: "expose"
+        }
+    ]
+};

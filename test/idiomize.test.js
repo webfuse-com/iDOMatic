@@ -3,66 +3,17 @@ import { join } from "path";
 
 import "./test.js";
 
+import CASES from "./idiomize.cases.test.js";
+
 
 const TEST_NAME = "idiomize";
-const TESTS = [
-    // Filters
-    {
-        name: "filters/emptyNode",
-        callbacks: [ "filters.emptyNode" ],
-        verbatim: true
-    },
-    {
-        name: "filters/whitespace",
-        callbacks: [ "filters.whitespace" ],
-        verbatim: true
-    },
-    // Normalizers
-    {
-        name: "normalizers/clickSignal",
-        callbacks: [ "normalizers.clickSignal" ]
-    },
-    {
-        name: "normalizers/formState",
-        callbacks: [ "normalizers.formState" ]
-    },
-    {
-        name: "normalizers/generatedText",
-        callbacks: [ "normalizers.generatedText" ]
-    },
-    {
-        name: "normalizers/generatedText.withLabels",
-        callbacks: [ "normalizers.generatedText", "normalizers.iconClass", "normalizers.textLabelAttribute" ]
-    },
-    {
-        name: "normalizers/iconClass",
-        callbacks: [ [ "normalizers.iconClass", { iconClassPrefixes: [ "fa", "icon" ] } ] ]
-    },
-    {
-        name: "normalizers/iconClass.glyphsOff",
-        callbacks: [ [ "normalizers.iconClass", { iconClassPrefixes: [ "fa", "icon" ], iconGlyphs: false } ] ]
-    },
-    {
-        name: "normalizers/imageSource",
-        callbacks: [ "normalizers.imageSource" ]
-    },
-    {
-        name: "normalizers/svg",
-        callbacks: [ "normalizers.svg" ]
-    },
-    {
-        name: "normalizers/textLabelAttribute",
-        callbacks: [ "normalizers.textLabelAttribute" ]
-    },
-    {
-        name: "normalizers/url",
-        callbacks: [ "normalizers.url" ]
-    },
-    // API: no callbacks
-    {
-        name: "api/expose"
-    },
-];
+const TESTS = Object.entries(CASES)
+    .flatMap(([ group, references ]) => references
+        .map(reference => ({
+            ...reference,
+            name: `${group}/${reference.name}`,
+            source: reference.source && `${group}/${reference.source}`
+        })));
 
 
 function formatHTML(html) {
