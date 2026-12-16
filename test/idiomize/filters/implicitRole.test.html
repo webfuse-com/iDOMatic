@@ -1,0 +1,38 @@
+<div id="TARGET">
+    <!-- Removed: the native role -->
+    <button role="button">Button</button>
+    <nav role="navigation">Navigation</nav>
+    <ul role="list"><li role="listitem">Item</li></ul>
+    <main role="main">Main</main>
+    <h2 role="heading">Heading</h2>
+    <a href="#" role="link">Link</a>
+    <img src="data:,image" alt="Image" role="img">
+    <img src="data:,decorative" alt="" role="presentation">
+    <img src="data:,decorative" alt="" role="none">
+    <input role="textbox">
+    <input type="bogus" role="textbox">
+    <input type="checkbox" role="checkbox">
+    <input type="search" list="options" role="combobox"><datalist id="options"></datalist>
+    <select role="combobox"><option role="option">Option</option></select>
+    <select multiple role="listbox"><option>Option</option></select>
+    <header role="banner">Banner</header>
+    <section aria-label="Named" role="region">Region</section>
+    <form title="Named" role="form"></form>
+    <table role="table"><tr role="row"><th scope="col" role="columnheader">Header</th><td role="cell">Cell</td></tr></table>
+    <div role="generic">Generic</div>
+    <button role="BUTTON link">Native first, fallbacks after</button>
+    <!-- Kept: of another role, or depending on more -->
+    <div role="button">Not a button</div>
+    <a role="link">Link without 'href'</a>
+    <img src="data:,image" alt="Image" role="presentation">
+    <input type="password" role="textbox">
+    <input type="checkbox" role="switch">
+    <select role="listbox"><option>Option</option></select>
+    <article><header role="banner">Header of an article</header></article>
+    <section role="region">Unnamed section</section>
+    <form role="form"></form>
+    <div><li role="listitem">Outside of a list</li></div>
+    <table role="grid"><tr><td role="cell">Cell of a grid</td><th role="columnheader">Unscoped</th></tr></table>
+    <button role="link button">Another role first</button>
+    <svg role="img" viewBox="0 0 1 1"></svg>
+</div>

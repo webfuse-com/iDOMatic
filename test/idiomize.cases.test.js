@@ -16,6 +16,10 @@ export default {
             verbatim: true
         },
         {
+            name: "implicitRole",
+            callbacks: [ "filters.implicitRole" ]
+        },
+        {
             name: "nonContent",
             callbacks: [ "filters.nonContent" ]
         },
