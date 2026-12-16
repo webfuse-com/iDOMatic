@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="description" content="Interactive demo of iDOMatic: idiomatic DOM for LLMs. Compare input and output DOM snapshots.">
+        <meta name="theme-color" content="#080F0F">
+        <meta property="og:type" content="website">
+        <meta property="og:title" content="iDOMatic | Demo">
+        <meta property="og:description" content="Interactive demo of iDOMatic: idiomatic DOM for LLMs.">
+        <meta property="og:url" content="https://webfuse-com.github.io/idomatic/">
+        <meta property="og:image" content="https://webfuse-com.github.io/idomatic/res/preview.png">
+        <title>iDOMatic | Demo</title>
+        <link rel="stylesheet" href="./demo.css">
+    </head>
+    <body>
+        <header>
+            <h1>
+                iDOMatic &hairsp; | &hairsp; Demo
+                <div class="tooltip tooltip--highlight">
+                    <div class="tooltip-content" popover="manual">
+                        <p>
+                            <a href="#" target="_blank">iDOMatic</a> (Idiomatic DOM) makes a DOM syntactically idiomatic for LLMs.
+                            It recovers meaning that the serialised DOM would otherwise not express (normalizers), and removes what is redundant or irrelevant (filters).
+                            For instance, to ground a web agent with DOM snapshots that read like the page.
+                        </p>
+                        <p>
+                            A DOM is idiomatic if its meaning is expressed by its elements and attributes, as typical HTML would, rather than by rendering (e.g., styles), scripting (e.g., state and listeners), or noise (e.g., framework attributes).
+                            iDOMatic provides two kinds of callbacks:
+                        </p>
+                        <ul>
+                            <li>
+                                <strong>Normalizers</strong> recover meaning in the markup. For instance: an icon font element <code>&lt;i class="fa fa-star"&gt;</code> gains an <code>&lt;img alt="star"&gt;</code>.
+                            </li>
+                            <li>
+                                <strong>Filters</strong> remove what is redundant or irrelevant. For instance: a <code>role="list"</code> on a <code>UL</code>.
+                            </li>
+                        </ul>
+                        <p>
+                            Callbacks run per element, children first, in the recommended order: each sees the outcome of those before it.
+                            The input is rendered in a hidden frame, so the callbacks can read computed styles. Scripts do not run in it.
+                        </p>
+                    </div>
+                </div>
+            </h1>
+            <nav>
+                <a class="button button--l button--light" target="_blank" href="https://github.com/webfuse-com/iDOMatic">
+                    <img src="./res/github-logo.webp" alt="GitHub">
+                </a>
+                <!-- <a class="button button--l button--light" target="_blank" href="#">
+                    <img src="./res/arxiv-logo.webp" alt="arXiv">
+                </a> -->
+            </nav>
+        </header>
+        <main>
+            <section class="panel">
+                <div class="card hide-l">
+                    <h2>Input</h2>
+                </div>
+                <div class="content">
+                    <textarea name="html-input" placeholder="HTML input"></textarea>
+                    <button type="button" class="button clear-button" data-clear="html-input">Clear</button>
+                </div>
+                <hr>
+                <div class="card">
+                    <form name="idiomization-params">
+                        <section class="tabs tabs--s tabs--outline">
+                            <div class="tabs-body">
+                                <section class="card callbacks">
+                                    <div class="callbacks-list">
+                                        <label for="callback-normalizers-formState">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Writes the current form state as attributes: values, checked and selected states that differ from their defaults, indeterminate checkboxes (<code>aria-checked="mixed"</code>), and user-invalid fields (<code>aria-invalid</code>). Password and file inputs are left out.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                formState
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-normalizers-formState" data-callback="normalizers.formState" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="normalizers.formState">Try</button>
+                                        </label>
+                                        <label for="callback-normalizers-imageSource">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Writes the image source as shown (e.g., picked from <code>srcset</code>) to <code>src</code>.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                imageSource
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-normalizers-imageSource" data-callback="normalizers.imageSource" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="normalizers.imageSource">Try</button>
+                                        </label>
+                                        <label for="callback-normalizers-generatedText">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Writes <code>::before</code> and <code>::after</code> text as content. Alt text is preferred; icon glyphs are stripped.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                generatedText
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-normalizers-generatedText" data-callback="normalizers.generatedText" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="normalizers.generatedText">Try</button>
+                                        </label>
+                                        <label for="callback-normalizers-svg">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Replaces SVGs by images, labelled by their <code>title</code> and <code>desc</code> text, or their label.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                svg
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-normalizers-svg" data-callback="normalizers.svg" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="normalizers.svg">Try</button>
+                                        </label>
+                                        <label for="callback-normalizers-iconClass">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Adds an image to icon font elements, labelled by the icon name of the class (e.g., <code>fa-star</code> → <code>star</code>) or their label. Icon class prefixes are configured under Settings.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                iconClass
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-normalizers-iconClass" data-callback="normalizers.iconClass" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="normalizers.iconClass">Try</button>
+                                        </label>
+                                        <label for="callback-normalizers-textLabelAttribute">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Promotes a label (e.g., from <code>aria-label</code> or <code>title</code>) to text of elements without text, or to <code>alt</code> of images.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                textLabelAttribute
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-normalizers-textLabelAttribute" data-callback="normalizers.textLabelAttribute" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="normalizers.textLabelAttribute">Try</button>
+                                        </label>
+                                        <label for="callback-normalizers-clickSignal">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Gives <code>role="button"</code> to elements that only a pointer cursor or a listener shows to be clickable. Scripts do not run in this demo: the cursor is the only signal.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                clickSignal
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-normalizers-clickSignal" data-callback="normalizers.clickSignal" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="normalizers.clickSignal">Try</button>
+                                        </label>
+                                        <label for="callback-normalizers-url">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Writes same-server URLs as relative URLs.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                url
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-normalizers-url" data-callback="normalizers.url" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="normalizers.url">Try</button>
+                                        </label>
+                                        <label for="callback-normalizers-dataURL">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Shortens data URLs to their media type (e.g., <code>data:image/png;base64,…</code>).
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                dataURL
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-normalizers-dataURL" data-callback="normalizers.dataURL" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="normalizers.dataURL">Try</button>
+                                        </label>
+                                        <label for="callback-normalizers-wrapper">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Replaces generic wrappers (<code>DIV</code> or <code>SPAN</code> without attributes) by their only child, where rendering is the same. Applied after the filters, before <code>whitespace</code>.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                wrapper
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-normalizers-wrapper" data-callback="normalizers.wrapper" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="normalizers.wrapper">Try</button>
+                                        </label>
+                                    </div>
+                                    <div class="flex flex--xs callbacks-selection">
+                                        <button type="button" class="button button--s" data-callbacks="0">
+                                            None
+                                        </button>
+                                        <button type="button" class="button button--s" data-callbacks="1">
+                                            All
+                                        </button>
+                                    </div>
+                                </section>
+                                <section class="card callbacks">
+                                    <div class="callbacks-list">
+                                        <label for="callback-filters-element">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Removes elements without content: <code>SCRIPT</code>, <code>STYLE</code>, <code>NOSCRIPT</code>, <code>TEMPLATE</code>, and resource links. Structured data (<code>application/ld+json</code>) is kept.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                element
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-filters-element" data-callback="filters.element" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="filters.element">Try</button>
+                                        </label>
+                                        <label for="callback-filters-attribute">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Removes browser instructions (e.g., <code>style</code>, <code>loading</code>, <code>nonce</code>), event handler attributes, and framework attributes (e.g., <code>data-v-*</code>).
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                attribute
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-filters-attribute" data-callback="filters.attribute" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="filters.attribute">Try</button>
+                                        </label>
+                                        <label for="callback-filters-comment">
+                                            <code>
+                                                comment
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-filters-comment" data-callback="filters.comment" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="filters.comment">Try</button>
+                                        </label>
+                                        <label for="callback-filters-emptyAttribute">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Removes empty attributes that mean nothing when empty (e.g., <code>class=""</code>).
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                emptyAttribute
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-filters-emptyAttribute" data-callback="filters.emptyAttribute" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="filters.emptyAttribute">Try</button>
+                                        </label>
+                                        <label for="callback-filters-defaultAttribute">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Removes attributes of their default value (e.g., <code>type="submit"</code> on a <code>BUTTON</code>).
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                defaultAttribute
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-filters-defaultAttribute" data-callback="filters.defaultAttribute" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="filters.defaultAttribute">Try</button>
+                                        </label>
+                                        <label for="callback-filters-implicitRole">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Removes a role equal to the element's native role (e.g., <code>role="list"</code> on a <code>UL</code>).
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                implicitRole
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-filters-implicitRole" data-callback="filters.implicitRole" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="filters.implicitRole">Try</button>
+                                        </label>
+                                        <label for="callback-filters-redundantAria">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Removes ARIA that states what is stated already: default values, native states, and names that repeat the content.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                redundantAria
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-filters-redundantAria" data-callback="filters.redundantAria" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="filters.redundantAria">Try</button>
+                                        </label>
+                                        <label for="callback-filters-emptyImage">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Removes images of neither a telling source nor a label. Data URLs and tracking pixels do not count as a source.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                emptyImage
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-filters-emptyImage" data-callback="filters.emptyImage" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="filters.emptyImage">Try</button>
+                                        </label>
+                                        <label for="callback-filters-emptyNode">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Removes empty elements (no attributes, whitespace only) and empty text.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                emptyNode
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-filters-emptyNode" data-callback="filters.emptyNode" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="filters.emptyNode">Try</button>
+                                        </label>
+                                        <label for="callback-filters-whitespace">
+                                            <div class="tooltip">
+                                                <div class="tooltip-content" popover="manual">
+                                                    <p>
+                                                        Collapses whitespace that is not rendered, also across text nodes and element boundaries.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <code>
+                                                whitespace
+                                            </code>
+                                            <span class="flex-space"></span>
+                                            <input type="checkbox" name="callback-filters-whitespace" data-callback="filters.whitespace" checked>
+                                            <button type="button" class="button button--s button--dim" data-callback-preset="filters.whitespace">Try</button>
+                                        </label>
+                                    </div>
+                                    <div class="flex flex--xs callbacks-selection">
+                                        <button type="button" class="button button--s" data-callbacks="0">
+                                            None
+                                        </button>
+                                        <button type="button" class="button button--s" data-callbacks="1">
+                                            All
+                                        </button>
+                                    </div>
+                                </section>
+                                <section class="card">
+                                    <table>
+                                        <tr>
+                                            <td>
+                                                <label for="setting-icon-class-prefixes">
+                                                    <div class="tooltip">
+                                                        <div class="tooltip-content" popover="manual">
+                                                            <p>
+                                                                Icon font class prefixes for <code>iconClass</code>, without delimiter and separated by commas (e.g., <code>fa</code> for <code>fa-star</code>).
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    <code>
+                                                        iconClassPrefixes
+                                                    </code>
+                                                </label>
+                                            </td>
+                                            <td>
+                                                <input type="text" value="fa" name="setting-icon-class-prefixes" autocomplete="off">
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </section>
+                            </div>
+                            <div class="tabs-header">
+                                <button type="button">Normalizers</button>
+                                <button type="button">Filters</button>
+                                <button type="button">Filter Settings</button>
+                            </div>
+                        </section>
+                    </form>
+                </div>
+            </section>
+            <div class="resizer" role="separator"></div>
+            <section class="panel">
+                <div class="card hide-l">
+                    <h2>Output</h2>
+                </div>
+                <div class="content">
+                    <textarea name="html-output" readonly></textarea>
+                    <button type="button" class="button copy-button" data-copy="html-output">Copy</button>
+                </div>
+                <div class="card">
+                    <div class="card-wrapper flex" data-results>
+                        <div class="flex flex--xs hide-s">
+                            <p class="nowrap">
+                                ⏱️ &hairsp;
+                                <span data-key="duration">t</span> ms
+                            </p>
+                            <div class="tooltip">
+                                <div class="tooltip-content" popover="manual">
+                                    <p>
+                                        Idiomization duration in milliseconds (without rendering the input).
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex-space"></div>
+                        <div class="flex flex--xs">
+                            <span class="text-primary text-l nowrap">
+                                📦 &hairsp;
+                                <b data-key="sizeRatio">x</b> %
+                            </span>
+                            <div class="tooltip">
+                                <div class="tooltip-content" popover="manual">
+                                    <p>
+                                        Output DOM size percentage compared to input DOM size (per raw bytes).
+                                    </p>
+                                </div>
+                            </div>
+                            <span class="nowrap">
+                                (
+                                    <span class="text-primary"><span data-key="snapshotSize">y</span></span>
+                                    /
+                                    <span data-key="originalSize">z</span>
+                                )
+                            </span>
+                            <span class="nowrap">
+                                ~ <span data-key="tokenEstimate">T</span> Tokens
+                            </span>
+                            <div class="tooltip">
+                                <div class="tooltip-content" popover="manual">
+                                    <p>
+                                        Estimated LLM input token count of the output DOM.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        <footer>
+            <small class="text-dim">
+                &copy; 2026
+            </small>
+        </footer>
+        <!-- Live input DOM to idiomize: rendered (styles apply), sandboxed (scripts do not run) -->
+        <iframe class="source-frame" data-frame="source" sandbox="allow-same-origin" tabindex="-1" aria-hidden="true"></iframe>
+        <script>
+            (async () => {
+                // Latest local build if available (e.g., localhost), published bundle otherwise (e.g., GitHub Pages)
+                const IDOMATIC_SOURCES = [
+                    "../dist.browser/iDOMatic.js",
+                    "https://cdn.jsdelivr.net/gh/webfuse-com/idomatic/dist.browser/iDOMatic.js"
+                ];
+
+                const loadScript = src => {
+                    return new Promise((resolve, reject) => {
+                        const script = document.createElement("script");
+
+                        script.src = src;
+                        script.addEventListener("load", resolve);
+                        script.addEventListener("error", reject);
+
+                        document.head.appendChild(script);
+                    });
+                };
+
+                for(const src of IDOMATIC_SOURCES) {
+                    try {
+                        await loadScript(src);
+
+                        console.info(`iDOMatic loaded from ${src}`);
+
+                        break;
+                    } catch {
+                        /* silent cascade */
+                    }
+                }
+
+                await loadScript("./demo.js");
+            })();
+        </script>
+    </body>
+</html>
