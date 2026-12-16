@@ -16,6 +16,10 @@ export default {
             verbatim: true
         },
         {
+            name: "nonContent",
+            callbacks: [ "filters.nonContent" ]
+        },
+        {
             name: "whitespace",
             callbacks: [ "filters.whitespace" ],
             verbatim: true
