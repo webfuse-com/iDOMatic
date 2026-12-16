@@ -13,26 +13,29 @@ import {
 } from "./util.js";
 
 
-// Text that is not rendered as such: a label would become part of it
-const RAW_TEXT_TAG_NAMES: string[] = [ "SCRIPT", "STYLE" ];
 
 
-export interface TextLabelAttributesSettings {
+export interface TextLabelAttributeSettings {
     // In order of precedence
     labelAttributeNames: readonly string[];
+    // Not to be written into: of text not rendered as markup, or not as such (e.g., a textarea's value)
+    rawTextTagNames: readonly string[];
 }
 
 
-export const DEFAULT_SETTINGS: Readonly<TextLabelAttributesSettings> = Object.freeze({
-    labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES
+export const DEFAULT_SETTINGS: Readonly<TextLabelAttributeSettings> = Object.freeze({
+    labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES,
+    rawTextTagNames: Object.freeze([ "IFRAME", "NOSCRIPT", "SCRIPT", "STYLE", "TEXTAREA", "TITLE" ])
 });
 
 
-function create(settings: Partial<TextLabelAttributesSettings>): TransformCallback {
+function create(settings: Partial<TextLabelAttributeSettings>): TransformCallback {
     const labelAttributeNames: readonly string[] = settings.labelAttributeNames ?? DEFAULT_SETTINGS.labelAttributeNames;
+    const rawTextTagNames: readonly string[] = (settings.rawTextTagNames ?? DEFAULT_SETTINGS.rawTextTagNames)
+        .map((tagName: string) => tagName.toUpperCase());
 
     return (liveElement: Element, virtualElement: Element): void => {
-        if(hasTagName(virtualElement, RAW_TEXT_TAG_NAMES)) return;
+        if(hasTagName(virtualElement, rawTextTagNames)) return;
 
         // Off the live DOM: references resolve within the document, unaffected by transforms
         const label: string | null = getLabel(liveElement, labelAttributeNames);
@@ -59,4 +62,4 @@ function create(settings: Partial<TextLabelAttributesSettings>): TransformCallba
 /**
  * Turn text-label attributes into content: text of an element without any, or 'alt' of an image without one.
  */
-export default configurable<TextLabelAttributesSettings>(create);
+export default configurable<TextLabelAttributeSettings>(create);

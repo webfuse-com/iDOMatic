@@ -1,5 +1,6 @@
 export interface GeneratedTextSettings {
     altText: boolean;
+    rawTextTagNames: readonly string[];
 }
 export declare const DEFAULT_SETTINGS: Readonly<GeneratedTextSettings>;
 /**

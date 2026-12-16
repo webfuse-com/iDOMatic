@@ -36,7 +36,7 @@ export const DEFAULT_LABEL_ATTRIBUTE_NAMES: readonly string[] = Object.freeze([
 ]);
 
 
-export function hasTagName(element: Element, tagNames: string[]): boolean {
+export function hasTagName(element: Element, tagNames: readonly string[]): boolean {
     return tagNames.includes(getTagName(element).toUpperCase());
 }
 
@@ -214,4 +214,3 @@ export function getLabel(element: Element, labelAttributeNames: readonly string[
 
     return null;
 }
-

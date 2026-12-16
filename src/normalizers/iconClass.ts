@@ -18,20 +18,23 @@ const SVG_TAG_NAME: string = "SVG";
 const ICON_CLASS_DELIMITER: string = "-";
 
 
-export interface IconClassToImgSettings {
+export interface IconClassSettings {
     // Icon font class prefixes, without delimiter (e.g., 'fa' for 'fa-house')
     iconClassPrefixes: readonly string[];
     // Icon font glyphs generated before or after the element, where no icon class names the icon
     iconGlyphs: boolean;
     // In order of precedence, over the icon name
     labelAttributeNames: readonly string[];
+    // Not to be added to: of text not rendered as markup, or not as such (e.g., a textarea's value)
+    rawTextTagNames: readonly string[];
 }
 
 
-export const DEFAULT_SETTINGS: Readonly<IconClassToImgSettings> = Object.freeze({
+export const DEFAULT_SETTINGS: Readonly<IconClassSettings> = Object.freeze({
     iconClassPrefixes: Object.freeze([]),
     iconGlyphs: true,
-    labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES
+    labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES,
+    rawTextTagNames: Object.freeze([ "IFRAME", "NOSCRIPT", "SCRIPT", "STYLE", "TEXTAREA", "TITLE" ])
 });
 
 
@@ -59,13 +62,16 @@ function hasIconGlyph(element: Element): boolean {
         });
 }
 
-function create(settings: Partial<IconClassToImgSettings>): TransformCallback {
+function create(settings: Partial<IconClassSettings>): TransformCallback {
     const iconClassPrefixes: readonly string[] = settings.iconClassPrefixes ?? DEFAULT_SETTINGS.iconClassPrefixes;
     const iconGlyphs: boolean = settings.iconGlyphs ?? DEFAULT_SETTINGS.iconGlyphs;
     const labelAttributeNames: readonly string[] = settings.labelAttributeNames ?? DEFAULT_SETTINGS.labelAttributeNames;
+    const rawTextTagNames: readonly string[] = (settings.rawTextTagNames ?? DEFAULT_SETTINGS.rawTextTagNames)
+        .map((tagName: string) => tagName.toUpperCase());
 
     return (liveElement: Element, virtualElement: Element): void => {
-        if(hasTagName(virtualElement, [ SVG_TAG_NAME, ...VOID_TAG_NAMES ])) return;
+        // No content to add to: void, raw text (e.g., a textarea's value), or SVG
+        if(hasTagName(virtualElement, [ SVG_TAG_NAME, ...VOID_TAG_NAMES, ...rawTextTagNames ])) return;
 
         // Constant-time check first: the text check walks the subtree
         if(readProperty<number>(virtualElement, "childElementCount")) return;
@@ -88,4 +94,4 @@ function create(settings: Partial<IconClassToImgSettings>): TransformCallback {
 /**
  * Give an icon font element an image, its label or icon name as 'alt'.
  */
-export default configurable<IconClassToImgSettings>(create);
+export default configurable<IconClassSettings>(create);

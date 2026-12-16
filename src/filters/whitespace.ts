@@ -9,9 +9,9 @@ import {
 } from "../util.dom.js";
 
 
-// Text that is not rendered as such: whitespace may matter to it (e.g., line comments)
-const RAW_TEXT_TAG_NAMES: string[] = [ "SCRIPT", "STYLE" ];
 
+// Text not rendered as markup, or not as such (e.g., code, a value, a title): not to be collapsed
+const RAW_TEXT_TAG_NAMES: readonly string[] = [ "IFRAME", "NOSCRIPT", "SCRIPT", "STYLE", "TEXTAREA", "TITLE" ];
 // As collapsed by HTML: not any Unicode whitespace (e.g., no-break spaces)
 const WHITESPACE_PATTERN: RegExp = /[ \t\n\f\r]+/g;
 // Line breaks kept: spaces and tabs collapsed, also around them

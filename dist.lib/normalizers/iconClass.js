@@ -16,7 +16,8 @@ const ICON_CLASS_DELIMITER = "-";
 const DEFAULT_SETTINGS = Object.freeze({
   iconClassPrefixes: Object.freeze([]),
   iconGlyphs: true,
-  labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES
+  labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES,
+  rawTextTagNames: Object.freeze(["IFRAME", "NOSCRIPT", "SCRIPT", "STYLE", "TEXTAREA", "TITLE"])
 });
 function getIconName(element, iconClassPrefixes) {
   for (const className of [...readProperty(element, "classList")].reverse()) {
@@ -36,8 +37,9 @@ function create(settings) {
   const iconClassPrefixes = settings.iconClassPrefixes ?? DEFAULT_SETTINGS.iconClassPrefixes;
   const iconGlyphs = settings.iconGlyphs ?? DEFAULT_SETTINGS.iconGlyphs;
   const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS.labelAttributeNames;
+  const rawTextTagNames = (settings.rawTextTagNames ?? DEFAULT_SETTINGS.rawTextTagNames).map((tagName) => tagName.toUpperCase());
   return (liveElement, virtualElement) => {
-    if (hasTagName(virtualElement, [SVG_TAG_NAME, ...VOID_TAG_NAMES])) return;
+    if (hasTagName(virtualElement, [SVG_TAG_NAME, ...VOID_TAG_NAMES, ...rawTextTagNames])) return;
     if (readProperty(virtualElement, "childElementCount")) return;
     if (hasTextContent(virtualElement, labelAttributeNames)) return;
     const iconName = getIconName(virtualElement, iconClassPrefixes);

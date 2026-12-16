@@ -5,7 +5,7 @@ export declare const IMAGE_TAG_NAME: string;
 export declare const ALT_ATTRIBUTE_NAME: string;
 export declare const VOID_TAG_NAMES: string[];
 export declare const DEFAULT_LABEL_ATTRIBUTE_NAMES: readonly string[];
-export declare function hasTagName(element: Element, tagNames: string[]): boolean;
+export declare function hasTagName(element: Element, tagNames: readonly string[]): boolean;
 export declare function getAttributeText(element: Element, attributeName: string): string;
 export declare function hasTextContent(element: Element, labelAttributeNames: readonly string[]): boolean;
 export interface GeneratedContent {

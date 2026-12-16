@@ -7,7 +7,7 @@ import {
   readProperty,
   TEXT_NODE
 } from "../util.dom.js";
-const RAW_TEXT_TAG_NAMES = ["SCRIPT", "STYLE"];
+const RAW_TEXT_TAG_NAMES = ["IFRAME", "NOSCRIPT", "SCRIPT", "STYLE", "TEXTAREA", "TITLE"];
 const WHITESPACE_PATTERN = /[ \t\n\f\r]+/g;
 const SPACE_PATTERN = /[ \t\f\r]+/g;
 const SPACES_AROUND_BREAK_PATTERN = / ?\n ?/g;

@@ -10,14 +10,15 @@ import {
   IMAGE_TAG_NAME,
   VOID_TAG_NAMES
 } from "./util.js";
-const RAW_TEXT_TAG_NAMES = ["SCRIPT", "STYLE"];
 const DEFAULT_SETTINGS = Object.freeze({
-  labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES
+  labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES,
+  rawTextTagNames: Object.freeze(["IFRAME", "NOSCRIPT", "SCRIPT", "STYLE", "TEXTAREA", "TITLE"])
 });
 function create(settings) {
   const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS.labelAttributeNames;
+  const rawTextTagNames = (settings.rawTextTagNames ?? DEFAULT_SETTINGS.rawTextTagNames).map((tagName) => tagName.toUpperCase());
   return (liveElement, virtualElement) => {
-    if (hasTagName(virtualElement, RAW_TEXT_TAG_NAMES)) return;
+    if (hasTagName(virtualElement, rawTextTagNames)) return;
     const label = getLabel(liveElement, labelAttributeNames);
     if (!label) return;
     if (hasTagName(virtualElement, [IMAGE_TAG_NAME])) {

@@ -1038,7 +1038,7 @@
   var redundantAria_default = configurable(create9);
 
   // src/filters/whitespace.ts
-  var RAW_TEXT_TAG_NAMES = ["SCRIPT", "STYLE"];
+  var RAW_TEXT_TAG_NAMES = ["IFRAME", "NOSCRIPT", "SCRIPT", "STYLE", "TEXTAREA", "TITLE"];
   var WHITESPACE_PATTERN3 = /[ \t\n\f\r]+/g;
   var SPACE_PATTERN = /[ \t\f\r]+/g;
   var SPACES_AROUND_BREAK_PATTERN = / ?\n ?/g;
@@ -1488,13 +1488,13 @@
   var formState_default = configurable(create12);
 
   // src/normalizers/generatedText.ts
-  var RAW_TEXT_TAG_NAMES2 = ["SCRIPT", "STYLE"];
   var PSEUDO_ELEMENT_INSERTIONS = [
     ["::before", "prepend"],
     ["::after", "append"]
   ];
   var DEFAULT_SETTINGS13 = Object.freeze({
-    altText: true
+    altText: true,
+    rawTextTagNames: Object.freeze(["IFRAME", "NOSCRIPT", "SCRIPT", "STYLE", "TEXTAREA", "TITLE"])
   });
   function getText2(content, altText) {
     if (altText && content.alt !== null) return content.alt;
@@ -1503,8 +1503,9 @@
   }
   function create13(settings) {
     const altText = settings.altText ?? DEFAULT_SETTINGS13.altText;
+    const rawTextTagNames = (settings.rawTextTagNames ?? DEFAULT_SETTINGS13.rawTextTagNames).map((tagName) => tagName.toUpperCase());
     return (liveElement, virtualElement) => {
-      if (hasTagName(virtualElement, [...RAW_TEXT_TAG_NAMES2, ...VOID_TAG_NAMES])) return;
+      if (hasTagName(virtualElement, [...rawTextTagNames, ...VOID_TAG_NAMES])) return;
       for (const [pseudoElement, insertion] of PSEUDO_ELEMENT_INSERTIONS) {
         const text = getText2(getGeneratedContent(liveElement, pseudoElement), altText);
         if (!text.trim()) continue;
@@ -1520,7 +1521,8 @@
   var DEFAULT_SETTINGS14 = Object.freeze({
     iconClassPrefixes: Object.freeze([]),
     iconGlyphs: true,
-    labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES
+    labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES,
+    rawTextTagNames: Object.freeze(["IFRAME", "NOSCRIPT", "SCRIPT", "STYLE", "TEXTAREA", "TITLE"])
   });
   function getIconName(element, iconClassPrefixes) {
     for (const className of [...readProperty(element, "classList")].reverse()) {
@@ -1540,8 +1542,9 @@
     const iconClassPrefixes = settings.iconClassPrefixes ?? DEFAULT_SETTINGS14.iconClassPrefixes;
     const iconGlyphs = settings.iconGlyphs ?? DEFAULT_SETTINGS14.iconGlyphs;
     const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS14.labelAttributeNames;
+    const rawTextTagNames = (settings.rawTextTagNames ?? DEFAULT_SETTINGS14.rawTextTagNames).map((tagName) => tagName.toUpperCase());
     return (liveElement, virtualElement) => {
-      if (hasTagName(virtualElement, [SVG_TAG_NAME, ...VOID_TAG_NAMES])) return;
+      if (hasTagName(virtualElement, [SVG_TAG_NAME, ...VOID_TAG_NAMES, ...rawTextTagNames])) return;
       if (readProperty(virtualElement, "childElementCount")) return;
       if (hasTextContent(virtualElement, labelAttributeNames)) return;
       const iconName = getIconName(virtualElement, iconClassPrefixes);
@@ -1590,14 +1593,15 @@
   var svg_default = configurable(create16);
 
   // src/normalizers/textLabelAttribute.ts
-  var RAW_TEXT_TAG_NAMES3 = ["SCRIPT", "STYLE"];
   var DEFAULT_SETTINGS17 = Object.freeze({
-    labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES
+    labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES,
+    rawTextTagNames: Object.freeze(["IFRAME", "NOSCRIPT", "SCRIPT", "STYLE", "TEXTAREA", "TITLE"])
   });
   function create17(settings) {
     const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS17.labelAttributeNames;
+    const rawTextTagNames = (settings.rawTextTagNames ?? DEFAULT_SETTINGS17.rawTextTagNames).map((tagName) => tagName.toUpperCase());
     return (liveElement, virtualElement) => {
-      if (hasTagName(virtualElement, RAW_TEXT_TAG_NAMES3)) return;
+      if (hasTagName(virtualElement, rawTextTagNames)) return;
       const label = getLabel(liveElement, labelAttributeNames);
       if (!label) return;
       if (hasTagName(virtualElement, [IMAGE_TAG_NAME2])) {

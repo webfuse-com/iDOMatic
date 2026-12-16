@@ -136,15 +136,17 @@ Recover meaning the serialised DOM does not express, as far as the element or it
 | `clickSignal` | Adds a role to elements only a pointer cursor (not inherited), a handler property, or a recorded listener show to be clickable. Not within interactive elements, nor nested. | `role`: `"button"`; `eventTypes`: `click`, `mousedown`, `mouseup`, `pointerdown`, `pointerup` |
 | `dataURL` | Shortens data URLs to their media type (e.g., `data:image/png;base64,…`): their data says nothing, at a cost. In all URL attributes, including image candidates (`srcset`). | `maxDataLength`: `0`; `placeholder`: `"…"` |
 | `formState` | Writes the current form state to attributes: `value`, `checked`, `selected`; `aria-checked="mixed"` of indeterminate checkboxes; `aria-invalid="true"` of user-invalid controls. | `excludedInputTypes`: `password`, `file` |
-| `generatedText` | Adds `::before` and `::after` text as content, preferring CSS alt text (`content: "★" / "Favorite"`). Icon glyphs and partial content (e.g., counters) are left out. | `altText`: `true` |
-| `iconClass` | Adds an image to empty icon font elements, of their label or icon name as `alt`. Icons by class prefix (e.g., `fa` for `fa-house`) or by private use glyph. | `iconClassPrefixes`: none; `iconGlyphs`: `true`; `labelAttributeNames` |
+| `generatedText` | Adds `::before` and `::after` text as content, preferring CSS alt text (`content: "★" / "Favorite"`). Icon glyphs and partial content (e.g., counters) are left out. | `altText`: `true`; `rawTextTagNames` |
+| `iconClass` | Adds an image to empty icon font elements, of their label or icon name as `alt`. Icons by class prefix (e.g., `fa` for `fa-house`) or by private use glyph. | `iconClassPrefixes`: none; `iconGlyphs`: `true`; `labelAttributeNames`; `rawTextTagNames` |
 | `imageSource` | Writes the source an image shows (`currentSrc`, e.g., of `srcset` or `<picture>`) to `src`. | |
 | `svg` | Replaces SVGs by an image, of their `<title>`, `<desc>`, or label as `alt`. | `labelAttributeNames` |
-| `textLabelAttribute` | Adds labels as content: as text of elements without any, as `alt` of images without one. | `labelAttributeNames` |
+| `textLabelAttribute` | Adds labels as content: as text of elements without any, as `alt` of images without one. | `labelAttributeNames`; `rawTextTagNames` |
 | `url` | Makes URLs of the document's own server relative: fragment, path within the directory, or path. | |
 | `wrapper` | Replaces generic wrappers without attributes by their only child, where line breaks stay the same. | `tagNames`: `DIV`, `SPAN` |
 
 > `labelAttributeNames` defaults to `aria-labelledby`, `aria-label`, `title`, in order of precedence. `aria-labelledby` also resolves references set from script (`ariaLabelledByElements`).
+
+> `rawTextTagNames` defaults to `IFRAME`, `NOSCRIPT`, `SCRIPT`, `STYLE`, `TEXTAREA`, `TITLE`: elements of text not rendered as markup, or not as such (e.g., a textarea's value), not written into.
 
 ### Filters
 
@@ -161,7 +163,7 @@ Remove what is redundant (said otherwise already) or irrelevant (saying nothing 
 | `emptyNode` | Empty text, and elements of no attributes, no shadow root, and nothing but whitespace and such elements. Inline ones of whitespace become a space. | `preservedTagNames`: void elements, table structure, media, frames, form content, `SLOT`, `TEMPLATE` |
 | `implicitRole` | Roles an element is of natively, in its context (e.g., `role="button"` of a button, `role="banner"` of a top-level header). | |
 | `redundantAria` | ARIA of default values (e.g., `aria-hidden="false"`), repeating native states (e.g., `aria-disabled` along with `disabled`), or names repeating the content. | |
-| `whitespace` | Whitespace rendered as one space: across text nodes and into inline elements; none at line edges (blocks, `<br>`). Preserved whitespace (e.g., `<pre>`) is kept. | — |
+| `whitespace` | Whitespace rendered as one space: across text nodes and into inline elements; none at line edges (blocks, `<br>`). Preserved whitespace (e.g., `<pre>`) and raw text (e.g., `<textarea>`) are kept. | — |
 
 > `filters.whitespace` is a plain callback: it has no settings, and no `.withSettings()`.
 

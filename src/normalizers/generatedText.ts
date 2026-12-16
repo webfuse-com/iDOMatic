@@ -10,8 +10,6 @@ import {
 } from "./util.js";
 
 
-// Text that is not rendered as such: generated content is not part of it
-const RAW_TEXT_TAG_NAMES: string[] = [ "SCRIPT", "STYLE" ];
 const PSEUDO_ELEMENT_INSERTIONS: [ string, string ][] = [
     [ "::before", "prepend" ],
     [ "::after", "append" ]
@@ -21,11 +19,14 @@ const PSEUDO_ELEMENT_INSERTIONS: [ string, string ][] = [
 export interface GeneratedTextSettings {
     // Alternative text over the content it stands for (e.g., 'Favorite' for 'content: "★" / "Favorite"')
     altText: boolean;
+    // Not to be written into: of text not rendered as markup, or not as such (e.g., a textarea's value)
+    rawTextTagNames: readonly string[];
 }
 
 
 export const DEFAULT_SETTINGS: Readonly<GeneratedTextSettings> = Object.freeze({
-    altText: true
+    altText: true,
+    rawTextTagNames: Object.freeze([ "IFRAME", "NOSCRIPT", "SCRIPT", "STYLE", "TEXTAREA", "TITLE" ])
 });
 
 
@@ -41,10 +42,12 @@ function getText(content: GeneratedContent, altText: boolean): string {
 
 function create(settings: Partial<GeneratedTextSettings>): TransformCallback {
     const altText: boolean = settings.altText ?? DEFAULT_SETTINGS.altText;
+    const rawTextTagNames: readonly string[] = (settings.rawTextTagNames ?? DEFAULT_SETTINGS.rawTextTagNames)
+        .map((tagName: string) => tagName.toUpperCase());
 
     return (liveElement: Element, virtualElement: Element): void => {
         // Without content of their own, no pseudo-elements are generated
-        if(hasTagName(virtualElement, [ ...RAW_TEXT_TAG_NAMES, ...VOID_TAG_NAMES ])) return;
+        if(hasTagName(virtualElement, [ ...rawTextTagNames, ...VOID_TAG_NAMES ])) return;
 
         for(const [ pseudoElement, insertion ] of PSEUDO_ELEMENT_INSERTIONS) {
             // Off the live DOM: styles are computed for it only
