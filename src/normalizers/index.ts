@@ -5,3 +5,4 @@ export { default as iconClass } from "./iconClass.js";
 export { default as imageSource } from "./imageSource.js";
 export { default as svg } from "./svg.js";
 export { default as textLabelAttribute } from "./textLabelAttribute.js";
+export { default as url } from "./url.js";

@@ -1,0 +1,51 @@
+<div id="TARGET">
+    <!-- Absolute URLs set from below: of this document's location, on any machine -->
+    <a class="fragment">Fragment</a>
+    <a class="same">Same document</a>
+    <a class="sibling">Sibling</a>
+    <a class="query">Query</a>
+    <a class="child">Child</a>
+    <a class="root">Elsewhere on the server</a>
+    <a class="colon">Colon in segment</a>
+    <img class="image">
+    <img class="srcset">
+    <a class="ping" href="#">Ping</a>
+    <form class="form"><button class="formaction">Send</button></form>
+    <video class="poster"></video>
+    <blockquote class="cite"></blockquote>
+    <object class="object"></object>
+    <div class="data-attribute"></div>
+    <svg><use class="use"></use><a class="svg-link"></a></svg>
+    <!-- Kept -->
+    <a href="relative.html">Relative already</a>
+    <a href="#kept">Fragment already</a>
+    <a href="https://example.com/page#section">Other host</a>
+    <a href="//example.com/page">Protocol-relative, other host</a>
+    <a href="mailto:name@example.com">Mail</a>
+    <img src="data:,image">
+    <a href="javascript:void 0">Script</a>
+</div>
+<script>
+    const query = selector => document.querySelector(selector);
+    const at = path => new URL(path, location.href).href;
+    const set = (selector, attribute, value) => query(selector).setAttribute(attribute, value);
+
+    set(".fragment", "href", at("#section"));
+    set(".same", "href", at(""));
+    set(".sibling", "href", at("sibling.html"));
+    set(".query", "href", at("sibling.html?q=1#top"));
+    set(".child", "href", at("sub/child.html"));
+    set(".root", "href", at("/elsewhere/page.html"));
+    set(".colon", "href", at("./a:b.html"));
+    set(".image", "src", at("image.png"));
+    set(".srcset", "srcset", `${at("small.png")} 1x,${at("large.png")} 2x, https://cdn.example.com/huge.png 3x`);
+    set(".ping", "ping", `${at("/track")}  https://example.com/track`);
+    set(".form", "action", at("submit"));
+    set(".formaction", "formaction", at("send"));
+    set(".poster", "poster", at("poster.png"));
+    set(".cite", "cite", at("source.html"));
+    set(".object", "data", at("object.svg"));
+    set(".data-attribute", "data", at("/not-a-url"));
+    set(".use", "href", at("icons.svg#icon"));
+    query(".svg-link").setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", at("linked.html"));
+</script>

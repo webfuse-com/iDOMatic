@@ -50,6 +50,10 @@ const TESTS = [
     {
         name: "expose"
     },
+    {
+        name: "url",
+        callbacks: [ "normalizers.url" ]
+    },
 ];
 
 
