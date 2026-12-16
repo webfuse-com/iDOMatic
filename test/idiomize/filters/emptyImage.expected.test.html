@@ -3,15 +3,20 @@
     <picture>
     </picture>
     <!-- Removed: pixels, of no source as such (e.g., tracking) -->
+    <!-- Removed: data URLs, of no source as such (telling nothing of what they show) -->
+    <picture>
+        <source srcset="data:image/webp;base64,UklGRg==">
+    </picture>
     <!-- Kept: a source, or a label -->
     <img src="data:,pixel" width="1" height="1" alt="Pixel of a label">
-    <img src="data:,line" width="1" height="20">
-    <img src="data:,logo.png">
-    <img srcset="data:,logo.png 1x">
+    <img src="line.png" width="1" height="20">
+    <img src="logo.png">
+    <img srcset="logo.png 1x">
     <picture>
-        <source srcset="data:,logo.webp">
+        <source srcset="logo.webp">
         <img>
     </picture>
+    <img src="data:image/png;base64,iVBORw0KGgo=" alt="House of a data URL">
     <img alt="House">
     <img aria-label="House">
     <img aria-labelledby="caption">
@@ -19,7 +24,7 @@
         House
     </span>
     <img title="House">
-    <img src="data:,decorative.png" alt="">
+    <img src="decorative.png" alt="">
     <svg viewBox="0 0 1 1">
         <image>
         </image>

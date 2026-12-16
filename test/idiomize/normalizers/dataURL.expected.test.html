@@ -1,0 +1,24 @@
+<div id="TARGET">
+    <!-- Shortened: to the media type -->
+    <img src="data:image/png;base64,…" alt="Logo">
+    <img srcset="data:image/png;base64,… 1x, data:image/png;base64,… 2x,logo.png 3x" alt="Candidates">
+    <a href="data:text/plain;charset=utf-8,…">
+        Text
+    </a>
+    <object data="data:text/plain;base64,…">
+    </object>
+    <a href="DATA:,…">
+        Upper case scheme
+    </a>
+    <!-- Kept -->
+    <img src="logo.png" alt="File">
+    <a href="https://example.com/data:not">
+        Not a data URL
+    </a>
+    <div data="data:,not-an-object">
+        Not of an object
+    </div>
+    <a href="data:,…">
+        Shortened already
+    </a>
+</div>

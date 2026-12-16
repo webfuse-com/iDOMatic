@@ -1,9 +1,9 @@
 import { configurable } from "../util.callback.js";
 import { callMethod, getComputedStyleOf, getTagName, readProperty } from "../util.dom.js";
+import { getSrcsetURLs, isDataURL } from "../util.url.js";
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const IMAGE_TAG_NAME = "IMG";
 const PICTURE_TAG_NAME = "PICTURE";
-const SOURCE_ATTRIBUTE_NAMES = ["src", "srcset"];
 const PICTURE_SOURCE_SELECTOR = "source[srcset]";
 const DEFAULT_SETTINGS = Object.freeze({
   labelAttributeNames: Object.freeze(["alt", "aria-label", "aria-labelledby", "title"]),
@@ -12,11 +12,17 @@ const DEFAULT_SETTINGS = Object.freeze({
 function hasValue(element, attributeName) {
   return !!callMethod(element, "getAttribute", attributeName)?.trim();
 }
+function isTelling(url) {
+  return !!url.trim() && !isDataURL(url);
+}
+function hasTellingSrcset(element) {
+  return getSrcsetURLs(callMethod(element, "getAttribute", "srcset") ?? "").some(isTelling);
+}
 function hasSource(image) {
-  if (SOURCE_ATTRIBUTE_NAMES.some((attributeName) => hasValue(image, attributeName))) return true;
+  if (isTelling(callMethod(image, "getAttribute", "src") ?? "") || hasTellingSrcset(image)) return true;
   const parent = readProperty(image, "parentElement") ?? null;
   if (!parent || getTagName(parent).toUpperCase() !== PICTURE_TAG_NAME) return false;
-  return [...callMethod(parent, "querySelectorAll", PICTURE_SOURCE_SELECTOR)].some((source) => hasValue(source, "srcset"));
+  return [...callMethod(parent, "querySelectorAll", PICTURE_SOURCE_SELECTOR)].some(hasTellingSrcset);
 }
 function isWithin(width, height, pixelSize) {
   return width > 0 && height > 0 && width <= pixelSize && height <= pixelSize;

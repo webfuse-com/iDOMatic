@@ -1,12 +1,12 @@
 import { type TransformCallback } from "../types.js";
 import { configurable } from "../util.callback.js";
 import { callMethod, getComputedStyleOf, getTagName, readProperty } from "../util.dom.js";
+import { getSrcsetURLs, isDataURL } from "../util.url.js";
 
 
 const HTML_NAMESPACE: string = "http://www.w3.org/1999/xhtml";
 const IMAGE_TAG_NAME: string = "IMG";
 const PICTURE_TAG_NAME: string = "PICTURE";
-const SOURCE_ATTRIBUTE_NAMES: string[] = [ "src", "srcset" ];
 // Of a source offered by a picture instead (e.g., '<source srcset="…">')
 const PICTURE_SOURCE_SELECTOR: string = "source[srcset]";
 
@@ -29,15 +29,25 @@ function hasValue(element: Element, attributeName: string): boolean {
     return !!callMethod<string | null>(element, "getAttribute", attributeName)?.trim();
 }
 
+/**
+ * Whether a URL tells what an image shows: not a data URL (e.g., not 'data:image/png;base64,…'), unlike a file name.
+ */
+function isTelling(url: string): boolean {
+    return !!url.trim() && !isDataURL(url);
+}
+
+function hasTellingSrcset(element: Element): boolean {
+    return getSrcsetURLs(callMethod<string | null>(element, "getAttribute", "srcset") ?? "").some(isTelling);
+}
+
 function hasSource(image: Element): boolean {
-    if(SOURCE_ATTRIBUTE_NAMES.some((attributeName: string) => hasValue(image, attributeName))) return true;
+    if(isTelling(callMethod<string | null>(image, "getAttribute", "src") ?? "") || hasTellingSrcset(image)) return true;
 
     const parent: Element | null = readProperty<Element | null>(image, "parentElement") ?? null;
 
     if(!parent || (getTagName(parent).toUpperCase() !== PICTURE_TAG_NAME)) return false;
 
-    return [ ...callMethod<NodeListOf<Element>>(parent, "querySelectorAll", PICTURE_SOURCE_SELECTOR) ]
-        .some((source: Element) => hasValue(source, "srcset"));
+    return [ ...callMethod<NodeListOf<Element>>(parent, "querySelectorAll", PICTURE_SOURCE_SELECTOR) ].some(hasTellingSrcset);
 }
 
 function isWithin(width: number, height: number, pixelSize: number): boolean {
@@ -71,7 +81,7 @@ function create(settings: Partial<EmptyImageSettings>): TransformCallback {
         if(readProperty<string | null>(virtualElement, "namespaceURI") !== HTML_NAMESPACE) return;
         if(getTagName(virtualElement).toUpperCase() !== IMAGE_TAG_NAME) return;
 
-        // Of something to tell what it shows: a source (e.g., a file name), but not of a pixel (e.g., tracking), or a label
+        // Of something to tell what it shows: a source (e.g., a file name), but not a data URL nor of a pixel (e.g., tracking), or a label
         if(hasSource(virtualElement) && !isPixel(virtualElement, liveElement, pixelSize)) return;
         if(labelAttributeNames.some((attributeName: string) => hasValue(virtualElement, attributeName))) return;
 
@@ -81,6 +91,7 @@ function create(settings: Partial<EmptyImageSettings>): TransformCallback {
 
 
 /**
- * Remove images saying nothing: of neither a source nor a label (e.g., '<img>', '<img class="…">'), a pixel as of no source.
+ * Remove images saying nothing: of neither a source nor a label (e.g., '<img>', '<img class="…">'). A data URL, or a pixel,
+ * as of no source.
  */
 export default configurable<EmptyImageSettings>(create);

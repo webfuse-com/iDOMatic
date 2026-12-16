@@ -78,6 +78,14 @@ export default {
             callbacks: [ "normalizers.clickSignal" ]
         },
         {
+            name: "dataURL",
+            callbacks: [ "normalizers.dataURL" ]
+        },
+        {
+            name: "dataURL.short",
+            callbacks: [ [ "normalizers.dataURL", { maxDataLength: 16 } ] ]
+        },
+        {
             name: "formState",
             callbacks: [ "normalizers.formState" ]
         },
@@ -122,8 +130,6 @@ export default {
             callbacks: [ "normalizers.wrapper", "normalizers.svg" ]
         }
     ],
-    // Combined: normalizers first, recovering what the filters would otherwise remove; filters then, the structure last
-    // API: without callbacks
     api: [
         {
             name: "expose"
@@ -139,6 +145,7 @@ export default {
                 "normalizers.textLabelAttribute",
                 "normalizers.clickSignal",
                 "normalizers.url",
+                "normalizers.dataURL",
                 "filters.element",
                 "filters.attribute",
                 "filters.comment",

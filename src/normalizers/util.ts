@@ -214,3 +214,4 @@ export function getLabel(element: Element, labelAttributeNames: readonly string[
 
     return null;
 }
+

@@ -22,9 +22,9 @@
   });
 
   // src/util.callback.ts
-  function configurable(create19) {
-    return Object.assign(create19({}), {
-      withSettings: (settings = {}) => create19(settings)
+  function configurable(create20) {
+    return Object.assign(create20({}), {
+      withSettings: (settings = {}) => create20(settings)
     });
   }
 
@@ -538,11 +538,81 @@
   }
   var emptyAttribute_default = configurable(create5);
 
+  // src/util.url.ts
+  var URL_ATTRIBUTE_NAMES = ["action", "cite", "formaction", "href", "poster", "src", "xlink:href"];
+  var OBJECT_TAG_NAME = "OBJECT";
+  var OBJECT_URL_ATTRIBUTE_NAME = "data";
+  var SRCSET_ATTRIBUTE_NAME = "srcset";
+  var PING_ATTRIBUTE_NAME = "ping";
+  var SRCSET_SEPARATOR_PATTERN = /^[\s,]*/;
+  var NON_WHITESPACE_PATTERN = /^\S+/;
+  var TRAILING_COMMAS_PATTERN = /,+$/;
+  var TOKEN_SEPARATOR_PATTERN3 = /(\s+)/;
+  var DATA_URL_PATTERN = /^\s*data:/i;
+  function rewriteSrcset(value, rewrite) {
+    let result = "";
+    let index = 0;
+    while (index < value.length) {
+      const separator = SRCSET_SEPARATOR_PATTERN.exec(value.slice(index))?.[0] ?? "";
+      result += separator;
+      index += separator.length;
+      if (index >= value.length) break;
+      let url = NON_WHITESPACE_PATTERN.exec(value.slice(index))?.[0] ?? "";
+      index += url.length;
+      const trailingCommas = TRAILING_COMMAS_PATTERN.exec(url)?.[0] ?? "";
+      url = url.slice(0, url.length - trailingCommas.length);
+      result += rewrite(url) + trailingCommas;
+      if (trailingCommas) continue;
+      let depth = 0;
+      let end = index;
+      for (; end < value.length; end++) {
+        const char = value[end];
+        if (char === "(") depth++;
+        if (char === ")") depth = Math.max(0, depth - 1);
+        if (char === "," && !depth) break;
+      }
+      result += value.slice(index, end);
+      index = end;
+    }
+    return result;
+  }
+  function rewriteTokens(value, rewrite) {
+    return value.split(TOKEN_SEPARATOR_PATTERN3).map((part) => part.trim() ? rewrite(part) : part).join("");
+  }
+  function getSrcsetURLs(value) {
+    const urls = [];
+    rewriteSrcset(value, (url) => {
+      urls.push(url);
+      return url;
+    });
+    return urls;
+  }
+  function isDataURL(url) {
+    return DATA_URL_PATTERN.test(url);
+  }
+  function rewriteURLAttributes(element, rewrite) {
+    const rewrites = [
+      ...URL_ATTRIBUTE_NAMES.concat(getTagName(element).toUpperCase() === OBJECT_TAG_NAME ? [OBJECT_URL_ATTRIBUTE_NAME] : []).map((name) => [
+        name,
+        (value, rewrite2) => rewrite2(value)
+      ]),
+      [SRCSET_ATTRIBUTE_NAME, rewriteSrcset],
+      [PING_ATTRIBUTE_NAME, rewriteTokens]
+    ];
+    for (const [attributeName, rewriteValue] of rewrites) {
+      const value = callMethod(element, "getAttribute", attributeName);
+      if (value === null) continue;
+      const rewrittenValue = rewriteValue(value, rewrite);
+      if (rewrittenValue !== value) {
+        callMethod(element, "setAttribute", attributeName, rewrittenValue);
+      }
+    }
+  }
+
   // src/filters/emptyImage.ts
   var HTML_NAMESPACE2 = "http://www.w3.org/1999/xhtml";
   var IMAGE_TAG_NAME = "IMG";
   var PICTURE_TAG_NAME = "PICTURE";
-  var SOURCE_ATTRIBUTE_NAMES = ["src", "srcset"];
   var PICTURE_SOURCE_SELECTOR = "source[srcset]";
   var DEFAULT_SETTINGS6 = Object.freeze({
     labelAttributeNames: Object.freeze(["alt", "aria-label", "aria-labelledby", "title"]),
@@ -551,11 +621,17 @@
   function hasValue(element, attributeName) {
     return !!callMethod(element, "getAttribute", attributeName)?.trim();
   }
+  function isTelling(url) {
+    return !!url.trim() && !isDataURL(url);
+  }
+  function hasTellingSrcset(element) {
+    return getSrcsetURLs(callMethod(element, "getAttribute", "srcset") ?? "").some(isTelling);
+  }
   function hasSource(image) {
-    if (SOURCE_ATTRIBUTE_NAMES.some((attributeName) => hasValue(image, attributeName))) return true;
+    if (isTelling(callMethod(image, "getAttribute", "src") ?? "") || hasTellingSrcset(image)) return true;
     const parent = readProperty(image, "parentElement") ?? null;
     if (!parent || getTagName(parent).toUpperCase() !== PICTURE_TAG_NAME) return false;
-    return [...callMethod(parent, "querySelectorAll", PICTURE_SOURCE_SELECTOR)].some((source) => hasValue(source, "srcset"));
+    return [...callMethod(parent, "querySelectorAll", PICTURE_SOURCE_SELECTOR)].some(hasTellingSrcset);
   }
   function isWithin(width, height, pixelSize) {
     return width > 0 && height > 0 && width <= pixelSize && height <= pixelSize;
@@ -672,7 +748,7 @@
 
   // src/filters/implicitRole.ts
   var ROLE_ATTRIBUTE_NAME = "role";
-  var TOKEN_SEPARATOR_PATTERN3 = /[ \t\n\f\r]+/;
+  var TOKEN_SEPARATOR_PATTERN4 = /[ \t\n\f\r]+/;
   var HTML_NAMESPACE4 = "http://www.w3.org/1999/xhtml";
   var SECTIONING_SELECTOR = [
     "article",
@@ -848,7 +924,7 @@
       const role = getAttribute(virtualElement, ROLE_ATTRIBUTE_NAME);
       if (role === null) return;
       if (readProperty(virtualElement, "namespaceURI") !== HTML_NAMESPACE4) return;
-      const firstRole = role.trim().toLowerCase().split(TOKEN_SEPARATOR_PATTERN3)[0];
+      const firstRole = role.trim().toLowerCase().split(TOKEN_SEPARATOR_PATTERN4)[0];
       if (!firstRole || !getImplicitRoles(liveElement).includes(firstRole)) return;
       callMethod(virtualElement, "removeAttribute", ROLE_ATTRIBUTE_NAME);
     };
@@ -1077,6 +1153,7 @@
   var normalizers_exports = {};
   __export(normalizers_exports, {
     clickSignal: () => clickSignal_default,
+    dataURL: () => dataURL_default,
     formState: () => formState_default,
     generatedText: () => generatedText_default,
     iconClass: () => iconClass_default,
@@ -1307,6 +1384,25 @@
   }
   var clickSignal_default = configurable(create10);
 
+  // src/normalizers/dataURL.ts
+  var DATA_URL_PATTERN2 = /^(\s*data:)([^,]*),([\s\S]*)$/i;
+  var DEFAULT_SETTINGS11 = Object.freeze({
+    maxDataLength: 0,
+    placeholder: "\u2026"
+  });
+  function create11(settings) {
+    const maxDataLength = settings.maxDataLength ?? DEFAULT_SETTINGS11.maxDataLength;
+    const placeholder = settings.placeholder ?? DEFAULT_SETTINGS11.placeholder;
+    return (_liveElement, virtualElement) => {
+      rewriteURLAttributes(virtualElement, (url) => {
+        const match = DATA_URL_PATTERN2.exec(url);
+        if (!match || match[3].length <= maxDataLength || match[3] === placeholder) return url;
+        return `${match[1]}${match[2]},${placeholder}`;
+      });
+    };
+  }
+  var dataURL_default = configurable(create11);
+
   // src/normalizers/formState.ts
   var INPUT_TAG_NAME = "INPUT";
   var TEXTAREA_TAG_NAME = "TEXTAREA";
@@ -1322,7 +1418,7 @@
   var MIXED_VALUE2 = "mixed";
   var TRUE_VALUE2 = "true";
   var USER_INVALID_SELECTOR = ":user-invalid";
-  var DEFAULT_SETTINGS11 = Object.freeze({
+  var DEFAULT_SETTINGS12 = Object.freeze({
     excludedInputTypes: Object.freeze([
       "password",
       "file"
@@ -1374,8 +1470,8 @@
       toggleAttribute(virtualElement, SELECTED_ATTRIBUTE_NAME, isSelected);
     }
   }
-  function create11(settings) {
-    const excludedInputTypes = settings.excludedInputTypes ?? DEFAULT_SETTINGS11.excludedInputTypes;
+  function create12(settings) {
+    const excludedInputTypes = settings.excludedInputTypes ?? DEFAULT_SETTINGS12.excludedInputTypes;
     return (liveElement, virtualElement) => {
       if (hasTagName(virtualElement, [INPUT_TAG_NAME])) {
         normalizeInput(liveElement, virtualElement, excludedInputTypes);
@@ -1389,7 +1485,7 @@
       }
     };
   }
-  var formState_default = configurable(create11);
+  var formState_default = configurable(create12);
 
   // src/normalizers/generatedText.ts
   var RAW_TEXT_TAG_NAMES2 = ["SCRIPT", "STYLE"];
@@ -1397,7 +1493,7 @@
     ["::before", "prepend"],
     ["::after", "append"]
   ];
-  var DEFAULT_SETTINGS12 = Object.freeze({
+  var DEFAULT_SETTINGS13 = Object.freeze({
     altText: true
   });
   function getText2(content, altText) {
@@ -1405,8 +1501,8 @@
     if (!content.isComplete) return "";
     return content.text.replace(ICON_GLYPH_PATTERN, "");
   }
-  function create12(settings) {
-    const altText = settings.altText ?? DEFAULT_SETTINGS12.altText;
+  function create13(settings) {
+    const altText = settings.altText ?? DEFAULT_SETTINGS13.altText;
     return (liveElement, virtualElement) => {
       if (hasTagName(virtualElement, [...RAW_TEXT_TAG_NAMES2, ...VOID_TAG_NAMES])) return;
       for (const [pseudoElement, insertion] of PSEUDO_ELEMENT_INSERTIONS) {
@@ -1416,12 +1512,12 @@
       }
     };
   }
-  var generatedText_default = configurable(create12);
+  var generatedText_default = configurable(create13);
 
   // src/normalizers/iconClass.ts
   var SVG_TAG_NAME = "SVG";
   var ICON_CLASS_DELIMITER = "-";
-  var DEFAULT_SETTINGS13 = Object.freeze({
+  var DEFAULT_SETTINGS14 = Object.freeze({
     iconClassPrefixes: Object.freeze([]),
     iconGlyphs: true,
     labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES
@@ -1440,10 +1536,10 @@
       return !!text && !text.replace(ICON_GLYPH_PATTERN, "").trim();
     });
   }
-  function create13(settings) {
-    const iconClassPrefixes = settings.iconClassPrefixes ?? DEFAULT_SETTINGS13.iconClassPrefixes;
-    const iconGlyphs = settings.iconGlyphs ?? DEFAULT_SETTINGS13.iconGlyphs;
-    const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS13.labelAttributeNames;
+  function create14(settings) {
+    const iconClassPrefixes = settings.iconClassPrefixes ?? DEFAULT_SETTINGS14.iconClassPrefixes;
+    const iconGlyphs = settings.iconGlyphs ?? DEFAULT_SETTINGS14.iconGlyphs;
+    const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS14.labelAttributeNames;
     return (liveElement, virtualElement) => {
       if (hasTagName(virtualElement, [SVG_TAG_NAME, ...VOID_TAG_NAMES])) return;
       if (readProperty(virtualElement, "childElementCount")) return;
@@ -1454,12 +1550,12 @@
       callMethod(virtualElement, "prepend", createImage(virtualElement, alt));
     };
   }
-  var iconClass_default = configurable(create13);
+  var iconClass_default = configurable(create14);
 
   // src/normalizers/imageSource.ts
   var SOURCE_ATTRIBUTE_NAME = "src";
-  var DEFAULT_SETTINGS14 = Object.freeze({});
-  function create14(_settings) {
+  var DEFAULT_SETTINGS15 = Object.freeze({});
+  function create15(_settings) {
     return (liveElement, virtualElement) => {
       if (!hasTagName(virtualElement, [IMAGE_TAG_NAME2])) return;
       const currentSource = readProperty(liveElement, "currentSrc") ?? "";
@@ -1467,12 +1563,12 @@
       callMethod(virtualElement, "setAttribute", SOURCE_ATTRIBUTE_NAME, currentSource);
     };
   }
-  var imageSource_default = configurable(create14);
+  var imageSource_default = configurable(create15);
 
   // src/normalizers/svg.ts
   var SVG_TAG_NAME2 = "SVG";
   var SVG_LABEL_TAG_NAMES = ["title", "desc"];
-  var DEFAULT_SETTINGS15 = Object.freeze({
+  var DEFAULT_SETTINGS16 = Object.freeze({
     labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES
   });
   function getLabelElementText(svgElement) {
@@ -1483,23 +1579,23 @@
     }
     return "";
   }
-  function create15(settings) {
-    const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS15.labelAttributeNames;
+  function create16(settings) {
+    const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS16.labelAttributeNames;
     return (liveElement, virtualElement) => {
       if (!hasTagName(virtualElement, [SVG_TAG_NAME2])) return;
       const label = getLabelElementText(virtualElement) || (getLabel(liveElement, labelAttributeNames) ?? "");
       return createImage(virtualElement, label);
     };
   }
-  var svg_default = configurable(create15);
+  var svg_default = configurable(create16);
 
   // src/normalizers/textLabelAttribute.ts
   var RAW_TEXT_TAG_NAMES3 = ["SCRIPT", "STYLE"];
-  var DEFAULT_SETTINGS16 = Object.freeze({
+  var DEFAULT_SETTINGS17 = Object.freeze({
     labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES
   });
-  function create16(settings) {
-    const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS16.labelAttributeNames;
+  function create17(settings) {
+    const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS17.labelAttributeNames;
     return (liveElement, virtualElement) => {
       if (hasTagName(virtualElement, RAW_TEXT_TAG_NAMES3)) return;
       const label = getLabel(liveElement, labelAttributeNames);
@@ -1516,20 +1612,13 @@
       }
     };
   }
-  var textLabelAttribute_default = configurable(create16);
+  var textLabelAttribute_default = configurable(create17);
 
   // src/normalizers/url.ts
-  var URL_ATTRIBUTE_NAMES = ["action", "cite", "formaction", "href", "poster", "src", "xlink:href"];
-  var OBJECT_TAG_NAME = "OBJECT";
-  var OBJECT_URL_ATTRIBUTE_NAME = "data";
-  var SRCSET_ATTRIBUTE_NAME = "srcset";
-  var PING_ATTRIBUTE_NAME = "ping";
   var RELATIVIZED_PROTOCOLS = ["file:", "http:", "https:"];
   var ABSOLUTE_URL_PATTERN = /^\s*(?:[a-z][a-z\d+.-]*:|\/\/)/i;
-  var SRCSET_URL_PATTERN = /(^|,)(\s*)([^\s,][^\s]*?)(?=,|\s|$)/g;
-  var WHITESPACE_PATTERN4 = /(\s+)/;
   var AMBIGUOUS_PATH_PATTERN = /^(?:[^/?#]*:|\/\/)/;
-  var DEFAULT_SETTINGS17 = Object.freeze({});
+  var DEFAULT_SETTINGS18 = Object.freeze({});
   function getDirectory(pathname) {
     return pathname.slice(0, pathname.lastIndexOf("/") + 1);
   }
@@ -1543,47 +1632,26 @@
     if (AMBIGUOUS_PATH_PATTERN.test(path)) return path === url.pathname ? value : `./${path}${url.search}${url.hash}`;
     return `${path}${url.search}${url.hash}`;
   }
-  function relativizeSrcset(value, base) {
-    return value.replace(SRCSET_URL_PATTERN, (_, separator, whitespace, url) => {
-      return `${separator}${whitespace}${relativize(url, base)}`;
-    });
-  }
-  function relativizePing(value, base) {
-    return value.split(WHITESPACE_PATTERN4).map((part) => part.trim() ? relativize(part, base) : part).join("");
-  }
-  function create17(_settings) {
+  function create18(_settings) {
     return (liveElement, virtualElement) => {
       const baseUri = readProperty(liveElement, "baseURI") ?? null;
       if (!baseUri || !URL.canParse(baseUri)) return;
       const base = new URL(baseUri);
-      const rewrites = [
-        ...URL_ATTRIBUTE_NAMES.map((name) => [name, relativize]),
-        ...hasTagName(virtualElement, [OBJECT_TAG_NAME]) ? [[OBJECT_URL_ATTRIBUTE_NAME, relativize]] : [],
-        [SRCSET_ATTRIBUTE_NAME, relativizeSrcset],
-        [PING_ATTRIBUTE_NAME, relativizePing]
-      ];
-      for (const [attributeName, rewrite] of rewrites) {
-        const value = callMethod(virtualElement, "getAttribute", attributeName);
-        if (value === null) continue;
-        const relativeValue = rewrite(value, base);
-        if (relativeValue !== value) {
-          callMethod(virtualElement, "setAttribute", attributeName, relativeValue);
-        }
-      }
+      rewriteURLAttributes(virtualElement, (url) => relativize(url, base));
     };
   }
-  var url_default = configurable(create17);
+  var url_default = configurable(create18);
 
   // src/normalizers/wrapper.ts
   var HTML_NAMESPACE6 = "http://www.w3.org/1999/xhtml";
   var COMMENT_NODE2 = 8;
-  var WHITESPACE_PATTERN5 = /^[ \t\n\f\r]*$/;
+  var WHITESPACE_PATTERN4 = /^[ \t\n\f\r]*$/;
   var CONTENTS_DISPLAY2 = "contents";
   var INLINE_DISPLAY_PREFIX2 = "inline";
   var BLOCK_DISPLAY_PATTERN = /^(block|flex|flow-root|grid|list-item|table)\b/;
   var INLINE2 = "inline";
   var BLOCK = "block";
-  var DEFAULT_SETTINGS18 = Object.freeze({
+  var DEFAULT_SETTINGS19 = Object.freeze({
     tagNames: Object.freeze(["DIV", "SPAN"])
   });
   function getOuterDisplay(display) {
@@ -1602,7 +1670,7 @@
         continue;
       }
       if (nodeType === TEXT_NODE) {
-        if (!WHITESPACE_PATTERN5.test(node.nodeValue ?? "")) return { child: null, hasWhitespace };
+        if (!WHITESPACE_PATTERN4.test(node.nodeValue ?? "")) return { child: null, hasWhitespace };
         hasWhitespace ||= !!node.nodeValue;
         continue;
       }
@@ -1610,8 +1678,8 @@
     }
     return { child, hasWhitespace };
   }
-  function create18(settings) {
-    const tagNames = (settings.tagNames ?? DEFAULT_SETTINGS18.tagNames).map((tagName) => tagName.toUpperCase());
+  function create19(settings) {
+    const tagNames = (settings.tagNames ?? DEFAULT_SETTINGS19.tagNames).map((tagName) => tagName.toUpperCase());
     return (liveElement, virtualElement) => {
       if (readProperty(virtualElement, "namespaceURI") !== HTML_NAMESPACE6) return;
       if (!tagNames.includes(getTagName(virtualElement).toUpperCase())) return;
@@ -1630,7 +1698,7 @@
       return child;
     };
   }
-  var wrapper_default = configurable(create18);
+  var wrapper_default = configurable(create19);
 
   // src/transform.ts
   var FRAME_TAG_NAMES = ["iframe", "frame"];

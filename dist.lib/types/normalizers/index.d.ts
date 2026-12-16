@@ -1,4 +1,5 @@
 export { default as clickSignal } from "./clickSignal.js";
+export { default as dataURL } from "./dataURL.js";
 export { default as formState } from "./formState.js";
 export { default as generatedText } from "./generatedText.js";
 export { default as iconClass } from "./iconClass.js";

@@ -1,23 +1,14 @@
 import { type TransformCallback } from "../types.js";
-import { callMethod, readProperty } from "../util.dom.js";
-import { configurable, hasTagName } from "./util.js";
+import { readProperty } from "../util.dom.js";
+import { rewriteURLAttributes } from "../util.url.js";
+import { configurable } from "./util.js";
 
 
-// Of a single URL each, on whichever element they occur
-const URL_ATTRIBUTE_NAMES: string[] = [ "action", "cite", "formaction", "href", "poster", "src", "xlink:href" ];
-// Of a single URL, on objects only: elsewhere, of no URL (e.g., custom elements)
-const OBJECT_TAG_NAME: string = "OBJECT";
-const OBJECT_URL_ATTRIBUTE_NAME: string = "data";
-const SRCSET_ATTRIBUTE_NAME: string = "srcset";
-const PING_ATTRIBUTE_NAME: string = "ping";
 // Hierarchical: relative references resolve against them alike
 const RELATIVIZED_PROTOCOLS: string[] = [ "file:", "http:", "https:" ];
 
 // By scheme, or protocol-relative ('//host/path')
 const ABSOLUTE_URL_PATTERN: RegExp = /^\s*(?:[a-z][a-z\d+.-]*:|\/\/)/i;
-// Image candidates' URLs: at the start, or after a comma (e.g., 'a.png 1x, b.png 2x')
-const SRCSET_URL_PATTERN: RegExp = /(^|,)(\s*)([^\s,][^\s]*?)(?=,|\s|$)/g;
-const WHITESPACE_PATTERN: RegExp = /(\s+)/;
 // A first path segment read as a scheme (e.g., 'a:b.html'), or a path read as protocol-relative
 const AMBIGUOUS_PATH_PATTERN: RegExp = /^(?:[^/?#]*:|\/\/)/;
 
@@ -64,19 +55,6 @@ function relativize(value: string, base: URL): string {
     return `${path}${url.search}${url.hash}`;
 }
 
-function relativizeSrcset(value: string, base: URL): string {
-    return value.replace(SRCSET_URL_PATTERN, (_: string, separator: string, whitespace: string, url: string): string => {
-        return `${separator}${whitespace}${relativize(url, base)}`;
-    });
-}
-
-function relativizePing(value: string, base: URL): string {
-    return value
-        .split(WHITESPACE_PATTERN)
-        .map((part: string) => part.trim() ? relativize(part, base) : part)
-        .join("");
-}
-
 function create(_settings: Partial<UrlSettings>): TransformCallback {
     return (liveElement: Element, virtualElement: Element): void => {
         // Off the live DOM: resolved against its base (e.g., of a 'base' element, or a frame's parent)
@@ -85,24 +63,8 @@ function create(_settings: Partial<UrlSettings>): TransformCallback {
         if(!baseUri || !URL.canParse(baseUri)) return;
 
         const base: URL = new URL(baseUri);
-        const rewrites: [ string, (value: string, base: URL) => string ][] = [
-            ...URL_ATTRIBUTE_NAMES.map((name: string): [ string, typeof relativize ] => [ name, relativize ]),
-            ...(hasTagName(virtualElement, [ OBJECT_TAG_NAME ]) ? [ [ OBJECT_URL_ATTRIBUTE_NAME, relativize ] as [ string, typeof relativize ] ] : []),
-            [ SRCSET_ATTRIBUTE_NAME, relativizeSrcset ],
-            [ PING_ATTRIBUTE_NAME, relativizePing ]
-        ];
 
-        for(const [ attributeName, rewrite ] of rewrites) {
-            const value: string | null = callMethod<string | null>(virtualElement, "getAttribute", attributeName);
-
-            if(value === null) continue;
-
-            const relativeValue: string = rewrite(value, base);
-
-            if(relativeValue !== value) {
-                callMethod<void>(virtualElement, "setAttribute", attributeName, relativeValue);
-            }
-        }
+        rewriteURLAttributes(virtualElement, (url: string): string => relativize(url, base));
     };
 }
 
