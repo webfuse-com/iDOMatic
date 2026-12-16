@@ -8,6 +8,11 @@ const TEST_NAME = "idiomize";
 const TESTS = [
     // Filters
     {
+        name: "filters/emptyNode",
+        callbacks: [ "filters.emptyNode" ],
+        verbatim: true
+    },
+    {
         name: "filters/whitespace",
         callbacks: [ "filters.whitespace" ],
         verbatim: true
