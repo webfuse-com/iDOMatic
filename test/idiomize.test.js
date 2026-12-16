@@ -6,53 +6,56 @@ import "./test.js";
 
 const TEST_NAME = "idiomize";
 const TESTS = [
+    // Filters
     {
-        name: "whitespace",
+        name: "filters/whitespace",
         callbacks: [ "filters.whitespace" ],
         verbatim: true
     },
+    // Normalizers
     {
-        name: "textLabelAttribute",
-        callbacks: [ "normalizers.textLabelAttribute" ]
-    },
-    {
-        name: "svg",
-        callbacks: [ "normalizers.svg" ]
-    },
-    {
-        name: "iconClass",
-        callbacks: [ [ "normalizers.iconClass", { iconClassPrefixes: [ "fa", "icon" ] } ] ]
-    },
-    {
-        name: "iconClass.glyphsOff",
-        callbacks: [ [ "normalizers.iconClass", { iconClassPrefixes: [ "fa", "icon" ], iconGlyphs: false } ] ]
-    },
-    {
-        name: "generatedText",
-        callbacks: [ "normalizers.generatedText" ]
-    },
-    {
-        name: "generatedText.withLabels",
-        callbacks: [ "normalizers.generatedText", "normalizers.iconClass", "normalizers.textLabelAttribute" ]
-    },
-    {
-        name: "imageSource",
-        callbacks: [ "normalizers.imageSource" ]
-    },
-    {
-        name: "formState",
-        callbacks: [ "normalizers.formState" ]
-    },
-    {
-        name: "clickSignal",
+        name: "normalizers/clickSignal",
         callbacks: [ "normalizers.clickSignal" ]
     },
     {
-        name: "expose"
+        name: "normalizers/formState",
+        callbacks: [ "normalizers.formState" ]
     },
     {
-        name: "url",
+        name: "normalizers/generatedText",
+        callbacks: [ "normalizers.generatedText" ]
+    },
+    {
+        name: "normalizers/generatedText.withLabels",
+        callbacks: [ "normalizers.generatedText", "normalizers.iconClass", "normalizers.textLabelAttribute" ]
+    },
+    {
+        name: "normalizers/iconClass",
+        callbacks: [ [ "normalizers.iconClass", { iconClassPrefixes: [ "fa", "icon" ] } ] ]
+    },
+    {
+        name: "normalizers/iconClass.glyphsOff",
+        callbacks: [ [ "normalizers.iconClass", { iconClassPrefixes: [ "fa", "icon" ], iconGlyphs: false } ] ]
+    },
+    {
+        name: "normalizers/imageSource",
+        callbacks: [ "normalizers.imageSource" ]
+    },
+    {
+        name: "normalizers/svg",
+        callbacks: [ "normalizers.svg" ]
+    },
+    {
+        name: "normalizers/textLabelAttribute",
+        callbacks: [ "normalizers.textLabelAttribute" ]
+    },
+    {
+        name: "normalizers/url",
         callbacks: [ "normalizers.url" ]
+    },
+    // API: no callbacks
+    {
+        name: "api/expose"
     },
 ];
 
