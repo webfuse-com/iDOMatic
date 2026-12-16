@@ -2,6 +2,9 @@ import { type TransformCallback, type TransformOptions } from "./types.js";
 import {
     callMethod,
     cloneWithShadow,
+    DOCUMENT_NODE,
+    ELEMENT_NODE,
+    getOwnerDocument,
     getShadowRoot,
     getTagName,
     getVirtualShadowRoot,
@@ -10,6 +13,34 @@ import {
 
 
 const FRAME_TAG_NAMES: string[] = [ "iframe", "frame" ];
+
+
+/**
+ * The live element at the same place as a virtual descendant: by the path of element children down to it.
+ */
+function getLiveCounterpart(liveElement: Element, virtualElement: Element, virtualDescendant: Element): Element | null {
+    const path: number[] = [];
+
+    for(let node: Element = virtualDescendant; node !== virtualElement;) {
+        const parent: Element = readProperty<Element>(node, "parentElement") as Element;
+
+        path.unshift([ ...readProperty<HTMLCollection>(parent, "children") as HTMLCollection ].indexOf(node));
+
+        node = parent;
+    }
+
+    let liveNode: Element | null = liveElement;
+    let virtualNode: Element = virtualElement;
+
+    for(const index of path) {
+        liveNode = (readProperty<HTMLCollection>(liveNode, "children") as HTMLCollection)[index] ?? null;
+        virtualNode = (readProperty<HTMLCollection>(virtualNode, "children") as HTMLCollection)[index];
+
+        if(!liveNode || (getTagName(liveNode) !== getTagName(virtualNode))) return null;
+    }
+
+    return liveNode;
+}
 
 
 function transformDOM(
@@ -23,6 +54,31 @@ function transformDOM(
 ): Node | null | undefined {
     const replacement: Node | null | void = callback(liveElement, virtualElement);
 
+    // Replaced by a descendant element of its own (e.g., unwrapped): the walk continues in it, its replacement the element's
+    if(
+        replacement
+        && (replacement !== virtualElement)
+        && (readProperty<number>(replacement, "nodeType") === ELEMENT_NODE)
+        && callMethod<boolean>(virtualElement, "contains", replacement)
+    ) {
+        const liveReplacement: Element | null = getLiveCounterpart(liveElement, virtualElement, replacement as Element);
+
+        // Not found (the structure diverged): as is
+        if(!liveReplacement) return replacement;
+
+        const descendantReplacement: Node | null | undefined = transformDOM(
+            liveReplacement,
+            replacement as Element,
+            callback,
+            isInPlace,
+            mutations,
+            options
+        );
+
+        return (descendantReplacement === undefined) ? replacement : descendantReplacement;
+    }
+
+    // Replaced by a node of its own (e.g., an image for an SVG), or removed: the walk ends
     if(replacement !== undefined) return replacement;
 
     const tagName: string = getTagName(liveElement).toLowerCase();
@@ -92,7 +148,7 @@ export function transformWith(
     const { virtualDOM } = options;
 
     const getRoot = (node: Document | Element): Element => {
-        return (readProperty<number>(node, "nodeType") === Node.DOCUMENT_NODE)
+        return (readProperty<number>(node, "nodeType") === DOCUMENT_NODE)
             ? readProperty<Element>(node, "documentElement") as Element
             : node as Element;
     };
@@ -103,7 +159,8 @@ export function transformWith(
         ? getRoot(virtualDOM)
         : cloneWithShadow(
             liveRoot,
-            (readProperty<DOMImplementation>(document, "implementation") as DOMImplementation).createHTMLDocument("")
+            // Of the DOM's own implementation: no global document need exist (e.g., jsdom)
+            (readProperty<DOMImplementation>(getOwnerDocument(liveRoot), "implementation") as DOMImplementation).createHTMLDocument("")
         );
     const isInPlace: boolean = (virtualRoot === liveRoot);
     const mutations: (() => void)[] = [];

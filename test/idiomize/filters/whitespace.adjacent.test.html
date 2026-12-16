@@ -1,0 +1,7 @@
+<div id="TARGET"><p class="split"></p><p class="emptied"></p><p class="comment">a <!-- note --> b</p><p class="element">a <b> bold </b> b</p><pre class="preserved"></pre></div>
+<script>
+    // Neighbouring text nodes: not created by parsing, which joins them
+    document.querySelector(".split").append("a ", " b", "  c");
+    document.querySelector(".emptied").append("a ", "   ", " b");
+    document.querySelector(".preserved").append("a ", " b");
+</script>

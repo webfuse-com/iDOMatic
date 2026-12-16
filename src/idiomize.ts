@@ -35,7 +35,8 @@ export function idiomize(
 /**
  * Apply the callbacks to a single element, for a traversal of one's own: neither descendants, nor shadow roots or frames.
  * The replacement is returned, not applied (to not disturb the traversal): a node to replace the virtual element by,
- * null to remove it, undefined to keep it. In place by default: the live element as the virtual one.
+ * null to remove it, undefined to keep it. Where the node is a descendant of the element (e.g., unwrapped), the traversal
+ * is to continue in it, its replacement the element's. In place by default: the live element as the virtual one.
  */
 export function idiomizeElement(
     liveElement: Element,

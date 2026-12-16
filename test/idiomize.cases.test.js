@@ -35,6 +35,11 @@ export default {
             name: "whitespace",
             callbacks: [ "filters.whitespace" ],
             verbatim: true
+        },
+        {
+            name: "whitespace.adjacent",
+            callbacks: [ "filters.whitespace" ],
+            verbatim: true
         }
     ],
     // Normalizers
@@ -78,6 +83,14 @@ export default {
         {
             name: "url",
             callbacks: [ "normalizers.url" ]
+        },
+        {
+            name: "wrapper",
+            callbacks: [ "normalizers.wrapper" ]
+        },
+        {
+            name: "wrapper.replacedChild",
+            callbacks: [ "normalizers.wrapper", "normalizers.svg" ]
         }
     ],
     // API: without callbacks

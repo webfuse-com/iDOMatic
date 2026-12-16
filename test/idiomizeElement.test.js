@@ -147,15 +147,27 @@ const CASES = [
                 liveElement => { visited.push(liveElement.tagName.toLowerCase()); },
                 normalizers.svg,
                 normalizers.formState,
-                normalizers.textLabelAttribute
+                normalizers.textLabelAttribute,
+                normalizers.wrapper
             ];
             const traverse = element => {
                 const replacement = idiomizeElement(element, callbacks);
 
-                // Replaced or removed: its subtree not to be visited
-                if(replacement !== undefined) return replacements.push([ element, replacement ]);
+                // A descendant of its own (e.g., unwrapped): the walk continues in it, its replacement the element's
+                if((replacement instanceof Element) && (replacement !== element) && element.contains(replacement)) {
+                    const descendantReplacement = traverse(replacement);
 
-                [ ...element.children ].forEach(traverse);
+                    return (descendantReplacement === undefined) ? replacement : descendantReplacement;
+                }
+
+                // Replaced or removed: its subtree not to be visited
+                if(replacement !== undefined) return replacement;
+
+                for(const child of [ ...element.children ]) {
+                    const childReplacement = traverse(child);
+
+                    (childReplacement !== undefined) && replacements.push([ child, childReplacement ]);
+                }
             };
 
             traverse(target);
@@ -170,15 +182,17 @@ const CASES = [
                 images: [ ...target.querySelectorAll("img") ].map(image => image.alt),
                 svgs: target.querySelectorAll("svg").length,
                 value: target.querySelector(".typed").getAttribute("value"),
-                label: target.querySelector("button").textContent
+                label: target.querySelector("button").textContent,
+                unwrapped: target.querySelector(".wrapped").parentElement === target
             };
         },
         expected: {
-            visited: [ "div", "svg", "form", "input", "button", "i" ],
+            visited: [ "div", "svg", "form", "input", "button", "i", "div", "p" ],
             images: [ "Logo" ],
             svgs: 0,
             value: "typed",
-            label: "Close"
+            label: "Close",
+            unwrapped: true
         }
     }
 ];
