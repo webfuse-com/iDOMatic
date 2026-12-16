@@ -1,0 +1,35 @@
+<div id="TARGET">
+    <!-- Removed: of their default value -->
+    <a href="#" target="_self">Link</a>
+    <map name="map"><area href="#" shape="rect" target="_SELF" alt="Area"></map>
+    <form method="GET" enctype="application/x-www-form-urlencoded" autocomplete="on" target="_self">
+        <input type=" text ">
+        <button type="submit">Submit</button>
+        <textarea rows="2" cols="20" wrap="soft"></textarea>
+        <select size="1"><option>Option</option></select>
+    </form>
+    <table><colgroup span="1"><col span="1"></colgroup><tr><th scope="auto" colspan="1" rowspan="1">Header</th><td colspan="1" rowspan="1">Cell</td></tr></table>
+    <img src="data:,image" alt="Image" loading="eager" decoding="auto" fetchpriority="auto">
+    <iframe loading="eager"></iframe>
+    <canvas width="300" height="150"></canvas>
+    <video><track kind="subtitles" src="data:,track"></video>
+    <script type="text/javascript">void 0;</script>
+    <style type="text/css" media="all"></style>
+    <link rel="stylesheet" type="text/css" media="all" href="data:text/css,">
+    <ol type="1" start="1"><li>Item</li></ol>
+    <progress max="1"></progress>
+    <meter min="0" max="1"></meter>
+    <div draggable="auto" contenteditable="inherit">Global</div>
+    <!-- Kept: not the default, or depending on more -->
+    <a href="#" target="_blank">New window</a>
+    <form method="post"><input type="email"><button type="button">Button</button></form>
+    <select multiple size="1"><option>Option</option></select>
+    <ol reversed start="1"><li>Item</li></ol>
+    <link rel="preload" type="text/css" href="data:text/css,">
+    <script type="module">void 0;</script>
+    <td colspan="2">Not in a table: parsed away</td>
+    <table><tr><td colspan="2">Spanning</td></tr></table>
+    <img src="data:,image" alt="Image" loading="lazy">
+    <p translate="yes" dir="ltr" spellcheck="true">Inherited: kept</p>
+    <svg viewBox="0 0 1 1"><rect width="1" height="1" fill="black"></rect></svg>
+</div>
