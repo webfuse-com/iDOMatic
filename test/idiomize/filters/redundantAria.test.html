@@ -1,0 +1,33 @@
+<div id="TARGET">
+    <!-- Removed: default values -->
+    <div aria-hidden="false" aria-busy="false" aria-current="FALSE" aria-haspopup="false">Defaults</div>
+    <div role="grid" aria-multiselectable="false" aria-readonly="false"><div role="columnheader" aria-sort="none">Header</div></div>
+    <input aria-disabled="false" aria-invalid="false" aria-required="false" aria-autocomplete="none">
+    <!-- Removed: native states -->
+    <button disabled aria-disabled="true">Disabled</button>
+    <input required aria-required="true" readonly aria-readonly="true">
+    <select multiple aria-multiselectable="true"><option selected aria-selected="true">Option</option><option aria-selected="false">Option</option></select>
+    <div hidden aria-hidden="true">Hidden</div>
+    <input type="checkbox" checked aria-checked="true">
+    <input type="radio" aria-checked="false">
+    <h2 aria-level="2">Heading</h2>
+    <input placeholder="Search" aria-placeholder=" Search ">
+    <!-- Removed: names repeating the text -->
+    <button aria-label="Save">Save</button>
+    <a href="#" title="Read more">Read
+        more</a>
+    <img src="data:,image" alt="Logo" aria-label="Logo">
+    <!-- Kept -->
+    <button aria-expanded="false" aria-pressed="false">States of a meaning</button>
+    <div role="checkbox" aria-checked="false">Custom checkbox</div>
+    <div role="tab" aria-selected="false">Tab</div>
+    <div role="status" aria-live="off" aria-atomic="false">Defaults depending on the role</div>
+    <button aria-disabled="true">Not disabled natively</button>
+    <div aria-disabled="true" disabled>Not of a native 'disabled'</div>
+    <input type="checkbox" aria-checked="mixed">
+    <h2 aria-level="3">Heading of another level</h2>
+    <button aria-label="Close dialog">Close</button>
+    <a href="#" title="Opens in a new window">Read more</a>
+    <img src="data:,image" alt="Logo" aria-label="Company logo">
+    <span aria-label="Label"></span>
+</div>

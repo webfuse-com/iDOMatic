@@ -1,5 +1,6 @@
 // Cases by group: pages and expected outcomes in a directory of the group's name, named after the cases
 export default {
+    // Filters
     filters: [
         {
             name: "comment",
@@ -27,11 +28,16 @@ export default {
             callbacks: [ "filters.nonContent" ]
         },
         {
+            name: "redundantAria",
+            callbacks: [ "filters.redundantAria" ]
+        },
+        {
             name: "whitespace",
             callbacks: [ "filters.whitespace" ],
             verbatim: true
         }
     ],
+    // Normalizers
     normalizers: [
         {
             name: "clickSignal",
@@ -74,6 +80,7 @@ export default {
             callbacks: [ "normalizers.url" ]
         }
     ],
+    // API: without callbacks
     api: [
         {
             name: "expose"
