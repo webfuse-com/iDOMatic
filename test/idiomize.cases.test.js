@@ -1,6 +1,5 @@
 // Cases by group: pages and expected outcomes in a directory of the group's name, named after the cases
 export default {
-    // Filters
     filters: [
         {
             name: "comment",
@@ -13,6 +12,20 @@ export default {
         {
             name: "emptyAttribute",
             callbacks: [ "filters.emptyAttribute" ]
+        },
+        {
+            name: "emptyImage",
+            callbacks: [ "filters.emptyImage" ]
+        },
+        {
+            name: "emptyImage.fromNormalizers",
+            callbacks: [ "normalizers.svg", [ "normalizers.iconClass", { iconClassPrefixes: [ "fa" ] } ], "filters.emptyImage" ]
+        },
+        {
+            name: "emptyImage.fromNormalizers.inPlace",
+            source: "emptyImage.fromNormalizers",
+            callbacks: [ "normalizers.svg", [ "normalizers.iconClass", { iconClassPrefixes: [ "fa" ] } ], "filters.emptyImage" ],
+            inPlace: true
         },
         {
             name: "emptyNode",
@@ -37,12 +50,16 @@ export default {
             verbatim: true
         },
         {
+            name: "whitespace.collapse",
+            callbacks: [ "filters.whitespace" ],
+            verbatim: true
+        },
+        {
             name: "whitespace.adjacent",
             callbacks: [ "filters.whitespace" ],
             verbatim: true
         }
     ],
-    // Normalizers
     normalizers: [
         {
             name: "clickSignal",
@@ -93,10 +110,33 @@ export default {
             callbacks: [ "normalizers.wrapper", "normalizers.svg" ]
         }
     ],
-    // API: without callbacks
+    // Combined: normalizers first, recovering what the filters would otherwise remove; filters then, the structure last
     api: [
         {
             name: "expose"
+        },
+        {
+            name: "pipeline",
+            callbacks: [
+                "normalizers.formState",
+                "normalizers.imageSource",
+                "normalizers.generatedText",
+                "normalizers.svg",
+                "normalizers.iconClass",
+                "normalizers.textLabelAttribute",
+                "normalizers.clickSignal",
+                "normalizers.url",
+                "filters.nonContent",
+                "filters.comment",
+                "filters.emptyAttribute",
+                "filters.defaultAttribute",
+                "filters.implicitRole",
+                "filters.redundantAria",
+                "filters.emptyImage",
+                "filters.emptyNode",
+                "normalizers.wrapper",
+                "filters.whitespace"
+            ]
         }
     ]
 };

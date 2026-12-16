@@ -116,8 +116,8 @@ function hasClickableAncestor(element: Element, eventTypes: readonly string[]): 
 
 function create(settings: Partial<ClickSignalSettings>): TransformCallback {
     const role: string = settings.role ?? DEFAULT_SETTINGS.role;
-    const eventTypes: readonly string[] = (settings.eventTypes ?? DEFAULT_SETTINGS.eventTypes)
-        .map((type: string) => type.toLowerCase());
+    // As given: of a case of their own in the DOM
+    const eventTypes: readonly string[] = settings.eventTypes ?? DEFAULT_SETTINGS.eventTypes;
 
     return (liveElement: Element, virtualElement: Element): void => {
         // Off the live DOM: styles are computed, and handlers are held, for it only

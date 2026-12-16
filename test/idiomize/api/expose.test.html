@@ -5,12 +5,14 @@
 
     const attachShadow = Element.prototype.attachShadow;
     const addEventListener = EventTarget.prototype.addEventListener;
+    const removeEventListener = EventTarget.prototype.removeEventListener;
 
     window.idomatic.exposeClosedShadowRoots();
     window.idomatic.exposeEventListeners();
 
     window.isWrappedOnce = (attachShadow === Element.prototype.attachShadow)
-        && (addEventListener === EventTarget.prototype.addEventListener);
+        && (addEventListener === EventTarget.prototype.addEventListener)
+        && (removeEventListener === EventTarget.prototype.removeEventListener);
 </script>
 <div id="TARGET">
     <div class="closed-host"></div>

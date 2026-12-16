@@ -4,11 +4,13 @@ import {
     cloneWithShadow,
     DOCUMENT_NODE,
     ELEMENT_NODE,
+    getCloneSource,
     getOwnerDocument,
     getShadowRoot,
     getTagName,
     getVirtualShadowRoot,
-    readProperty
+    readProperty,
+    setLiveCounterpart
 } from "./util.dom.js";
 
 
@@ -16,9 +18,38 @@ const FRAME_TAG_NAMES: string[] = [ "iframe", "frame" ];
 
 
 /**
+ * State of a walk: shared by all elements visited.
+ */
+interface Walk {
+    // In order: each seeing the outcome of the previous ones
+    callbacks: TransformCallback[];
+    options: TransformOptions;
+    // The virtual DOM the live DOM itself
+    isInPlace: boolean;
+    // The virtual DOM a clone of the live DOM: of known sources (otherwise one of one's own, paired by position)
+    isCloned: boolean;
+    // The root of the virtual DOM: of the tree walked
+    virtualRoot: Element;
+    // Visited once only: not to visit an element again where a replacement contains it (e.g., wrapped)
+    visited: WeakSet<Element>;
+    // Created by callbacks (e.g., an image for an SVG), with their descendants: replaced by another one, not visited
+    // again (e.g., a copy wrapped anew)
+    created: WeakSet<Element>;
+}
+
+
+/**
+ * Whether two elements are of the same kind: by local name and namespace, not tag name (of a case by document, e.g., XHTML).
+ */
+function isSameKind(a: Element, b: Element): boolean {
+    return (readProperty<string>(a, "localName") === readProperty<string>(b, "localName"))
+        && (readProperty<string | null>(a, "namespaceURI") === readProperty<string | null>(b, "namespaceURI"));
+}
+
+/**
  * The live element at the same place as a virtual descendant: by the path of element children down to it.
  */
-function getLiveCounterpart(liveElement: Element, virtualElement: Element, virtualDescendant: Element): Element | null {
+function getLiveElementByPath(liveElement: Element, virtualElement: Element, virtualDescendant: Element): Element | null {
     const path: number[] = [];
 
     for(let node: Element = virtualDescendant; node !== virtualElement;) {
@@ -36,113 +67,171 @@ function getLiveCounterpart(liveElement: Element, virtualElement: Element, virtu
         liveNode = (readProperty<HTMLCollection>(liveNode, "children") as HTMLCollection)[index] ?? null;
         virtualNode = (readProperty<HTMLCollection>(virtualNode, "children") as HTMLCollection)[index];
 
-        if(!liveNode || (getTagName(liveNode) !== getTagName(virtualNode))) return null;
+        if(!liveNode || !isSameKind(liveNode, virtualNode)) return null;
     }
 
     return liveNode;
 }
 
+/**
+ * The live counterpart of a virtual element replacing another: for a new element (e.g., an image for an SVG), the live
+ * element it replaces, which it stands for.
+ */
+function getLiveReplacement(liveElement: Element, virtualElement: Element, replacement: Element, walk: Walk): Element {
+    if(isCreated(replacement, walk)) return liveElement;
+    if(walk.isInPlace) return replacement;
+    if(walk.isCloned) return getCloneSource(replacement) ?? liveElement;
 
-function transformDOM(
-    liveElement: Element,
-    virtualElement: Element,
-    callback: TransformCallback,
-    isInPlace: boolean,
-    // Applied once all elements are visited: in place, callbacks must not see the DOM change underneath them
-    mutations: (() => void)[],
-    options: TransformOptions
-): Node | null | undefined {
-    const replacement: Node | null | void = callback(liveElement, virtualElement);
+    // Of a virtual DOM of one's own: at the same place
+    return getLiveElementByPath(liveElement, virtualElement, replacement) ?? liveElement;
+}
 
-    // Replaced by a descendant element of its own (e.g., unwrapped): the walk continues in it, its replacement the element's
-    if(
-        replacement
-        && (replacement !== virtualElement)
-        && (readProperty<number>(replacement, "nodeType") === ELEMENT_NODE)
-        && callMethod<boolean>(virtualElement, "contains", replacement)
-    ) {
-        const liveReplacement: Element | null = getLiveCounterpart(liveElement, virtualElement, replacement as Element);
+/**
+ * Visit children, their outcomes applied: in place, the live DOM changes as the walk goes on.
+ */
+function transformChildren(liveElement: Element, virtualElement: Element, walk: Walk): void {
+    for(const [ liveChild, virtualChild ] of getChildPairs(liveElement, virtualElement, walk)) {
+        const childReplacement: Node | null | undefined = transformDOM(liveChild, virtualChild, walk);
 
-        // Not found (the structure diverged): as is
-        if(!liveReplacement) return replacement;
+        if(childReplacement === undefined) continue;
 
-        const descendantReplacement: Node | null | undefined = transformDOM(
-            liveReplacement,
-            replacement as Element,
-            callback,
-            isInPlace,
-            mutations,
-            options
-        );
-
-        return (descendantReplacement === undefined) ? replacement : descendantReplacement;
+        childReplacement
+            ? callMethod<void>(virtualChild, "replaceWith", childReplacement)
+            : callMethod<void>(virtualChild, "remove");
     }
+}
 
-    // Replaced by a node of its own (e.g., an image for an SVG), or removed: the walk ends
-    if(replacement !== undefined) return replacement;
+/**
+ * Whether an element was created by a callback: of no source in a clone, otherwise not of the tree walked.
+ */
+function isCreated(element: Element, walk: Walk): boolean {
+    return walk.isCloned
+        ? !getCloneSource(element)
+        : !callMethod<boolean>(walk.virtualRoot, "contains", element);
+}
 
+function transformDOM(liveElement: Element, virtualElement: Element, walk: Walk): Node | null | undefined {
+    if(walk.visited.has(virtualElement)) return undefined;
+
+    walk.visited.add(virtualElement);
+    setLiveCounterpart(virtualElement, liveElement);
+
+    const { callbacks, options, isInPlace } = walk;
+
+    // Children first: of what the element is to its callbacks (e.g., left empty, or one child left)
     const tagName: string = getTagName(liveElement).toLowerCase();
     const frameDocument: Document | null = (options.crossFrame && FRAME_TAG_NAMES.includes(tagName))
         ? (liveElement as HTMLIFrameElement).contentDocument
         : null;
 
     if(frameDocument && readProperty<Element | null>(frameDocument, "documentElement")) {
+        // A walk of its own: not to be visited again here
         if(isInPlace) {
-            transformWith(frameDocument, callback, { ...options, virtualDOM: frameDocument });
+            transformWith(frameDocument, callbacks, { ...options, virtualDOM: frameDocument });
         } else {
-            const transformedFrameRoot: Node | null = transformWith(frameDocument, callback, { ...options, virtualDOM: undefined });
+            const transformedFrameRoot: Node | null = transformWith(frameDocument, callbacks, { ...options, virtualDOM: undefined });
 
             if(transformedFrameRoot) {
-                mutations.push(() => virtualElement.appendChild(transformedFrameRoot));
+                virtualElement.appendChild(transformedFrameRoot);
             }
         }
-
-        return undefined;
+    } else {
+        transformChildren(liveElement, virtualElement, walk);
     }
 
+    for(const callback of callbacks) {
+        const replacement: Node | null | void = callback(liveElement, virtualElement);
+
+        // Children added by it (e.g., an image for an icon): visited before the next callback, which sees their outcome;
+        // not those added to a created element, not to add anew without end
+        if(!walk.created.has(virtualElement)) {
+            transformChildren(liveElement, virtualElement, walk);
+        }
+
+        if((replacement === undefined) || (replacement === virtualElement)) continue;
+
+        // Replaced by an element (e.g., a descendant unwrapped, or a new image): visited where it occurs, its replacement the element's
+        if(replacement && (readProperty<number>(replacement, "nodeType") === ELEMENT_NODE)) {
+            const isReplacementCreated: boolean = isCreated(replacement as Element, walk);
+
+            // A created element replaced by another one: as is, not to create anew without end
+            if(isReplacementCreated && walk.created.has(virtualElement)) return replacement;
+
+            isReplacementCreated && walk.created.add(replacement as Element);
+
+            const elementReplacement: Node | null | undefined = transformDOM(
+                getLiveReplacement(liveElement, virtualElement, replacement as Element, walk),
+                replacement as Element,
+                walk
+            );
+
+            return (elementReplacement === undefined) ? replacement : elementReplacement;
+        }
+
+        // Replaced by another node (e.g., text), or removed: nothing left for the remaining callbacks
+        return replacement;
+    }
+
+    return undefined;
+}
+
+/**
+ * Children to visit, with their live counterparts: those of shadow roots first.
+ */
+function getChildPairs(liveElement: Element, virtualElement: Element, walk: Walk): [ Element, Element ][] {
     const pairs: [ Element, Element ][] = [];
 
-    // Pairs are positional: stop where the virtual DOM structure diverges
     const pairChildren = (liveParent: Element | ShadowRoot | null, virtualParent: Element | ShadowRoot | null): void => {
-        if(!liveParent || !virtualParent) return;
+        if(!virtualParent) return;
 
-        let liveChild: Element | null | undefined = readProperty<Element | null>(liveParent, "firstElementChild");
-        let virtualChild: Element | null | undefined = readProperty<Element | null>(virtualParent, "firstElementChild");
+        let liveChild: Element | null | undefined = liveParent && readProperty<Element | null>(liveParent, "firstElementChild");
 
-        while(liveChild && virtualChild && (getTagName(liveChild) === getTagName(virtualChild))) {
+        for(
+            let virtualChild: Element | null | undefined = readProperty<Element | null>(virtualParent, "firstElementChild");
+            virtualChild;
+            virtualChild = readProperty<Element | null>(virtualChild, "nextElementSibling")
+        ) {
+            // In place, or of a known source: whatever the structure
+            const source: Element | null = walk.isInPlace ? virtualChild : (walk.isCloned ? getCloneSource(virtualChild) : null);
+
+            if(source) {
+                pairs.push([ source, virtualChild ]);
+
+                continue;
+            }
+
+            // New (e.g., added by a callback): standing for itself
+            if(walk.isCloned) {
+                pairs.push([ virtualChild, virtualChild ]);
+
+                continue;
+            }
+
+            // Of a virtual DOM of one's own: positional, stopping where the structure diverges
+            if(!liveChild || !isSameKind(liveChild, virtualChild)) return;
+
             pairs.push([ liveChild, virtualChild ]);
 
             liveChild = readProperty<Element | null>(liveChild, "nextElementSibling");
-            virtualChild = readProperty<Element | null>(virtualChild, "nextElementSibling");
         }
     };
 
     pairChildren(getShadowRoot(liveElement), getVirtualShadowRoot(virtualElement));
     pairChildren(liveElement, virtualElement);
 
-    for(const [ liveElement, virtualElement ] of pairs) {
-        const replacement: Node | null | undefined = transformDOM(
-            liveElement,
-            virtualElement,
-            callback,
-            isInPlace,
-            mutations,
-            options
-        );
-
-        if(replacement === undefined) continue;
-
-        mutations.push(replacement
-            ? () => callMethod<void>(virtualElement, "replaceWith", replacement)
-            : () => callMethod<void>(virtualElement, "remove"));
+    // Children of a created element, or new ones: created as well
+    for(const [ , virtualChild ] of pairs) {
+        if(walk.created.has(virtualElement) || (walk.isCloned && !getCloneSource(virtualChild))) {
+            walk.created.add(virtualChild);
+        }
     }
 
-    return undefined;
+    return pairs;
 }
 
 export function transformWith(
     dom: Document | Element,
-    callback: TransformCallback,
+    callbacks: TransformCallback[],
     options: TransformOptions
 ): Node | null {
     const { virtualDOM } = options;
@@ -162,21 +251,17 @@ export function transformWith(
             // Of the DOM's own implementation: no global document need exist (e.g., jsdom)
             (readProperty<DOMImplementation>(getOwnerDocument(liveRoot), "implementation") as DOMImplementation).createHTMLDocument("")
         );
-    const isInPlace: boolean = (virtualRoot === liveRoot);
-    const mutations: (() => void)[] = [];
-
-    const replacement: Node | null | undefined = transformDOM(
-        liveRoot,
+    const walk: Walk = {
+        callbacks,
+        options,
+        isInPlace: (virtualRoot === liveRoot),
+        isCloned: !virtualDOM,
         virtualRoot,
-        callback,
-        isInPlace,
-        mutations,
-        options
-    );
+        visited: new WeakSet(),
+        created: new WeakSet()
+    };
 
-    for(const mutate of mutations) {
-        mutate();
-    }
+    const replacement: Node | null | undefined = transformDOM(liveRoot, virtualRoot, walk);
 
     return (replacement === undefined) ? virtualRoot : replacement;
 }

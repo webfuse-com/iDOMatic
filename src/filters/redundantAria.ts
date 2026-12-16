@@ -1,6 +1,6 @@
 import { type TransformCallback } from "../types.js";
 import { configurable } from "../util.callback.js";
-import { callMethod, getTagName, readProperty } from "../util.dom.js";
+import { callMethod, ELEMENT_NODE, getTagName, readProperty, TEXT_NODE } from "../util.dom.js";
 
 
 const HTML_NAMESPACE: string = "http://www.w3.org/1999/xhtml";
@@ -120,10 +120,31 @@ function getRedundantAttributeNames(element: Element): string[] {
 }
 
 /**
+ * Text of an element's content as named by it: of images their 'alt' (e.g., an image for an SVG).
+ */
+function getContentText(node: Node): string {
+    let text: string = "";
+
+    for(const child of readProperty<NodeListOf<ChildNode>>(node, "childNodes") as NodeListOf<ChildNode>) {
+        const nodeType: number = readProperty<number>(child, "nodeType") as number;
+
+        if(nodeType === TEXT_NODE) {
+            text += child.nodeValue ?? "";
+        } else if(nodeType === ELEMENT_NODE) {
+            text += (getTagName(child as Element).toUpperCase() === "IMG")
+                ? ` ${getAttribute(child as Element, "alt") ?? ""} `
+                : getContentText(child);
+        }
+    }
+
+    return text;
+}
+
+/**
  * Names stating the text the element has (of the virtual DOM: as left by previous transforms, e.g., labels as text).
  */
 function getRepeatedNameAttributeNames(element: Element): string[] {
-    const text: string = normalize(readProperty<string | null>(element, "textContent") ?? "");
+    const text: string = normalize(getContentText(element));
 
     if(!text) return [];
 

@@ -32,6 +32,9 @@ export const DEFAULT_SETTINGS: Readonly<GeneratedTextSettings> = Object.freeze({
 function getText(content: GeneratedContent, altText: boolean): string {
     if(altText && (content.alt !== null)) return content.alt;
 
+    // Partly computed only (e.g., '.' of 'counter(item) "."'): of no meaning without the rest
+    if(!content.isComplete) return "";
+
     // Icon font glyphs: to images, as icons
     return content.text.replace(ICON_GLYPH_PATTERN, "");
 }

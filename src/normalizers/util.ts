@@ -57,7 +57,7 @@ function hasRenderedText(node: Node, labelAttributeNames: readonly string[]): bo
         if(nodeType !== ELEMENT_NODE) continue;
         if(hasTagName(child as Element, NON_RENDERED_TAG_NAMES)) continue;
 
-        // Labels become content of descendants, visited after their ancestor
+        // Labels of descendants: content, whether made such (e.g., by 'textLabelAttribute') or not
         if(labelAttributeNames.some((name: string) => !!getAttributeText(child as Element, name.toLowerCase()))) return true;
 
         if(hasRenderedText(child, labelAttributeNames)) return true;
@@ -76,6 +76,8 @@ export function hasTextContent(element: Element, labelAttributeNames: readonly s
 export interface GeneratedContent {
     // Of the strings only: counters, quotes and the like are not computed to text
     text: string;
+    // Of strings only: no counters, quotes or the like left out of the text (e.g., not 'counter(item) "."')
+    isComplete: boolean;
     // Alternative text ('content: "★" / "Favorite"'), if any: empty for decorative content
     alt: string | null;
 }
@@ -86,6 +88,10 @@ function getStringsText(value: string): string {
             return (hex !== undefined) ? String.fromCodePoint(parseInt(hex, 16)) : (char as string);
         }))
         .join("");
+}
+
+function hasStringsOnly(value: string): boolean {
+    return !value.replace(CONTENT_STRING_PATTERN, "").trim();
 }
 
 function getAltTextDelimiterIndex(value: string): number {
@@ -119,12 +125,16 @@ export function getGeneratedContent(element: Element, pseudoElement: string): Ge
     if(delimiterIndex < 0) {
         return {
             text: getStringsText(value),
+            isComplete: hasStringsOnly(value),
             alt: null
         };
     }
 
+    const contentValue: string = value.slice(0, delimiterIndex);
+
     return {
-        text: getStringsText(value.slice(0, delimiterIndex)),
+        text: getStringsText(contentValue),
+        isComplete: hasStringsOnly(contentValue),
         alt: getStringsText(value.slice(delimiterIndex + ALT_TEXT_DELIMITER.length))
     };
 }

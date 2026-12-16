@@ -36,6 +36,13 @@
         <li class="pointer">Item</li>
     </ul>
     <div class="delegating-to-buttons"><button>Button</button></div>
+    <!-- Listeners removed: no handler left, but for one phase of two -->
+    <div class="removed">Removed</div>
+    <div class="added-twice">Added twice, removed once</div>
+    <div class="listener-object">Listener object, removed by capture</div>
+    <div class="aborted">Aborted</div>
+    <div class="aborted-before">Of a signal aborted before</div>
+    <div class="one-phase-removed">Removed of one phase of two</div>
     <ul class="delegating-to-plain">
         <li>Item</li>
     </ul>
@@ -53,6 +60,26 @@
     listen(".delegating-to-pointers", "click");
     listen(".delegating-to-buttons", "click");
     listen(".delegating-to-plain", "click");
+
+    const handler = () => {};
+    const listenerObject = { handleEvent() {} };
+    const controller = new AbortController();
+    const abortedController = new AbortController();
+
+    query(".removed").addEventListener("click", handler);
+    query(".removed").removeEventListener("click", handler);
+    query(".added-twice").addEventListener("click", handler);
+    query(".added-twice").addEventListener("click", handler);
+    query(".added-twice").removeEventListener("click", handler);
+    query(".listener-object").addEventListener("click", listenerObject, { capture: true });
+    query(".listener-object").removeEventListener("click", listenerObject, true);
+    query(".aborted").addEventListener("click", handler, { signal: controller.signal });
+    controller.abort();
+    abortedController.abort();
+    query(".aborted-before").addEventListener("click", handler, { signal: abortedController.signal });
+    query(".one-phase-removed").addEventListener("click", handler, true);
+    query(".one-phase-removed").addEventListener("click", handler);
+    query(".one-phase-removed").removeEventListener("click", handler, { capture: false });
 
     // Delegation to the root: neither given a role, nor keeping descendants from one
     document.body.addEventListener("click", () => {});

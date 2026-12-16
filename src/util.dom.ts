@@ -8,6 +8,10 @@ const toStringTag: (this: unknown) => string = Object.prototype.toString;
 // By prototype: of the realm of the node read (e.g., a frame, or a DOM implementation such as jsdom)
 const nativeDescriptors: WeakMap<object, Map<string, PropertyDescriptor | null>> = new WeakMap();
 const clonedShadowRoots: WeakMap<Element, ShadowRoot> = new WeakMap();
+// Of each clone, the element cloned: its live counterpart
+const cloneSources: WeakMap<Element, Element> = new WeakMap();
+// Of each virtual element visited, the live element it stands for (e.g., an image the SVG it replaces)
+const liveCounterparts: WeakMap<Element, Element> = new WeakMap();
 
 // As defined by the DOM: not to depend on a realm's 'Node'
 export const ELEMENT_NODE: number = 1;
@@ -20,14 +24,19 @@ export const DOCUMENT_NODE: number = 9;
 export interface Registry {
     closedShadowRoots: WeakMap<Element, ShadowRoot>;
     isExposingClosedShadowRoots: boolean;
-    eventTypes: WeakMap<EventTarget, Set<string>>;
+    eventListeners: WeakMap<EventTarget, EventListeners>;
     isExposingEventListeners: boolean;
 }
+
+/**
+ * Listeners of a target, as the DOM tells them apart: by type, listener, and capture (added once, removed once).
+ */
+export type EventListeners = Map<string, Map<EventListenerOrEventListenerObject, Set<boolean>>>;
 
 export const registry: Registry = ((globalThis as any)[REGISTRY_KEY] ??= {
     closedShadowRoots: new WeakMap(),
     isExposingClosedShadowRoots: false,
-    eventTypes: new WeakMap(),
+    eventListeners: new WeakMap(),
     isExposingEventListeners: false
 });
 
@@ -138,38 +147,95 @@ export function exposeClosedShadowRoots(): void {
     });
 }
 
+function getCapture(options: boolean | EventListenerOptions | undefined): boolean {
+    return (typeof options === "boolean") ? options : !!options?.capture;
+}
+
+function recordListener(target: EventTarget, type: string, listener: EventListenerOrEventListenerObject, capture: boolean): void {
+    let listeners: EventListeners | undefined = registry.eventListeners.get(target);
+
+    if(!listeners) {
+        listeners = new Map();
+
+        registry.eventListeners.set(target, listeners);
+    }
+
+    let captures: Map<EventListenerOrEventListenerObject, Set<boolean>> | undefined = listeners.get(type);
+
+    if(!captures) {
+        captures = new Map();
+
+        listeners.set(type, captures);
+    }
+
+    captures.set(listener, (captures.get(listener) ?? new Set()).add(capture));
+}
+
+function unrecordListener(target: EventTarget, type: string, listener: EventListenerOrEventListenerObject, capture: boolean): void {
+    const captures: Map<EventListenerOrEventListenerObject, Set<boolean>> | undefined = registry.eventListeners.get(target)?.get(type);
+    const listenerCaptures: Set<boolean> | undefined = captures?.get(listener);
+
+    if(!listenerCaptures) return;
+
+    listenerCaptures.delete(capture);
+
+    if(!listenerCaptures.size) {
+        captures?.delete(listener);
+    }
+
+    if(!captures?.size) {
+        registry.eventListeners.get(target)?.delete(type);
+    }
+}
+
 /**
- * Record the types of event listeners added from now on, so they can be read.
- * To be called before the page adds them (e.g., at document start).
+ * Record event listeners added and removed from now on, so they can be read.
+ * To be called before the page adds them (e.g., at document start). Listeners removing themselves ('once') remain recorded.
  */
 export function exposeEventListeners(): void {
     if(registry.isExposingEventListeners) return;
 
     registry.isExposingEventListeners = true;
 
-    EventTarget.prototype.addEventListener = new Proxy(EventTarget.prototype.addEventListener, {
+    const addEventListener: EventTarget["addEventListener"] = EventTarget.prototype.addEventListener;
+
+    EventTarget.prototype.addEventListener = new Proxy(addEventListener, {
         apply(target: EventTarget["addEventListener"], thisArg: EventTarget, args: Parameters<EventTarget["addEventListener"]>): void {
             Reflect.apply(target, thisArg, args);
 
-            // Not added without a listener
-            if(!args[1]) return;
+            const [ type, listener, options ] = args;
+            const signal: AbortSignal | undefined = (typeof options === "object") ? options?.signal : undefined;
 
-            let types: Set<string> | undefined = registry.eventTypes.get(thisArg);
+            // Not added: without a listener, or of a signal aborted already
+            if(!listener || signal?.aborted) return;
 
-            if(!types) {
-                types = new Set();
+            const capture: boolean = getCapture(options);
 
-                registry.eventTypes.set(thisArg, types);
-            }
+            recordListener(thisArg, type, listener, capture);
 
-            // Removal is not recorded: a listener may have been removed since
-            types.add(String(args[0]).toLowerCase());
+            // Removed once aborted: by the original method, not to record a listener of the signal itself
+            signal && Reflect.apply(addEventListener, signal, [
+                "abort",
+                () => unrecordListener(thisArg, type, listener, capture),
+                { once: true }
+            ]);
+        }
+    });
+
+    EventTarget.prototype.removeEventListener = new Proxy(EventTarget.prototype.removeEventListener, {
+        apply(target: EventTarget["removeEventListener"], thisArg: EventTarget, args: Parameters<EventTarget["removeEventListener"]>): void {
+            Reflect.apply(target, thisArg, args);
+
+            const [ type, listener, options ] = args;
+
+            listener && unrecordListener(thisArg, type, listener, getCapture(options));
         }
     });
 }
 
 export function getEventTypes(element: Element): Set<string> {
-    return getRegistry(element).eventTypes.get(element) ?? new Set();
+    // Of the types with any listener left
+    return new Set(getRegistry(element).eventListeners.get(element)?.keys() ?? []);
 }
 
 export function getShadowRoot(element: Element): ShadowRoot | null {
@@ -178,6 +244,24 @@ export function getShadowRoot(element: Element): ShadowRoot | null {
         ?? (element as any).openOrClosedShadowRoot
         ?? openOrClosedShadowRoot?.(element)
         ?? null;
+}
+
+/**
+ * The element a clone was cloned from: none for elements not cloned (e.g., created by a callback).
+ */
+export function getCloneSource(clone: Element): Element | null {
+    return cloneSources.get(clone) ?? null;
+}
+
+export function setLiveCounterpart(virtualElement: Element, liveElement: Element): void {
+    liveCounterparts.set(virtualElement, liveElement);
+}
+
+/**
+ * The live element a virtual one stands for, as visited (or cloned): none where unknown (e.g., not visited yet, nor cloned).
+ */
+export function getLiveCounterpart(virtualElement: Element): Element | null {
+    return liveCounterparts.get(virtualElement) ?? cloneSources.get(virtualElement) ?? null;
 }
 
 export function getVirtualShadowRoot(virtualElement: Element): ShadowRoot | null {
@@ -206,6 +290,8 @@ function cloneHost(node: Element, targetDocument: Document): Element {
 export function cloneWithShadow(node: Element, targetDocument: Document): Element {
     const shadow: ShadowRoot | null = getShadowRoot(node);
     const clone: Element = shadow ? cloneHost(node, targetDocument) : targetDocument.importNode(node, false);
+
+    cloneSources.set(clone, node);
 
     if(shadow) {
         let clonedShadow: ShadowRoot | null = null;
@@ -245,3 +331,4 @@ export function cloneWithShadow(node: Element, targetDocument: Document): Elemen
 
     return clone;
 }
+

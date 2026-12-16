@@ -4,6 +4,7 @@ import {
     callMethod,
     ELEMENT_NODE,
     getComputedStyleOf,
+    getLiveCounterpart,
     getTagName,
     getVirtualShadowRoot,
     readProperty,
@@ -89,13 +90,13 @@ function create(settings: Partial<WrapperSettings>): TransformCallback {
         if(callMethod<boolean>(virtualElement, "hasAttributes")) return;
         if(getVirtualShadowRoot(virtualElement)) return;
 
+        // Of the virtual DOM: as left by the transforms of the children (e.g., a sibling removed)
         const { child, hasWhitespace } = getOnlyChild(virtualElement);
-        // Off the live DOM: styles are computed for it only
-        const liveChild: Element | null = (readProperty<number>(liveElement, "childElementCount") === 1)
-            ? readProperty<Element | null>(liveElement, "firstElementChild") ?? null
-            : null;
 
-        if(!child || !liveChild) return;
+        if(!child) return;
+
+        // Off the live DOM: styles are computed for it only (for a replacement, of the element it stands for)
+        const liveChild: Element = getLiveCounterpart(child) ?? child;
 
         const display: string | undefined = getComputedStyleOf(liveElement)?.display;
         const childDisplay: string | undefined = getComputedStyleOf(liveChild)?.display;
