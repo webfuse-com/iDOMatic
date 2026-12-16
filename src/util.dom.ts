@@ -1,18 +1,18 @@
 const REGISTRY_KEY: symbol = Symbol.for("IxDOM.registry");
 
 // Only forms and documents expose named items that shadow their DOM members (e.g., <input name="matches">)
-const ELEMENT_PROTOTYPES: object[] = [ HTMLElement.prototype, Element.prototype, Node.prototype, EventTarget.prototype ];
-const DOCUMENT_PROTOTYPES: object[] = [ Document.prototype, Node.prototype, EventTarget.prototype ];
-const FOREIGN_FORM_TAG: string = "[object HTMLFormElement]";
-const FOREIGN_DOCUMENT_TAGS: string[] = [ "[object HTMLDocument]", "[object Document]", "[object XMLDocument]" ];
+const SHADOWING_TAGS: string[] = [ "[object HTMLFormElement]", "[object HTMLDocument]", "[object Document]", "[object XMLDocument]" ];
 
 const hasOwnProperty: (this: object, property: string) => boolean = Object.prototype.hasOwnProperty;
-const nativeDescriptors: Map<object[], Map<string, PropertyDescriptor | null>> = new Map([
-    [ ELEMENT_PROTOTYPES, new Map() ],
-    [ DOCUMENT_PROTOTYPES, new Map() ]
-]);
-const foreignPrototypes: WeakMap<object, object[] | null> = new WeakMap();
+const toStringTag: (this: unknown) => string = Object.prototype.toString;
+// By prototype: of the realm of the node read (e.g., a frame, or a DOM implementation such as jsdom)
+const nativeDescriptors: WeakMap<object, Map<string, PropertyDescriptor | null>> = new WeakMap();
 const clonedShadowRoots: WeakMap<Element, ShadowRoot> = new WeakMap();
+
+// As defined by the DOM: not to depend on a realm's 'Node'
+export const ELEMENT_NODE: number = 1;
+export const TEXT_NODE: number = 3;
+export const DOCUMENT_NODE: number = 9;
 
 /**
  * State shared by all instances of the library within a realm, and readable across same-origin realms.
@@ -20,51 +20,44 @@ const clonedShadowRoots: WeakMap<Element, ShadowRoot> = new WeakMap();
 export interface Registry {
     closedShadowRoots: WeakMap<Element, ShadowRoot>;
     isExposingClosedShadowRoots: boolean;
+    eventTypes: WeakMap<EventTarget, Set<string>>;
+    isExposingEventListeners: boolean;
 }
 
 export const registry: Registry = ((globalThis as any)[REGISTRY_KEY] ??= {
     closedShadowRoots: new WeakMap(),
-    isExposingClosedShadowRoots: false
+    isExposingClosedShadowRoots: false,
+    eventTypes: new WeakMap(),
+    isExposingEventListeners: false
 });
 
 const openOrClosedShadowRoot: ((element: Element) => ShadowRoot | null) | undefined =
     (globalThis as any).chrome?.dom?.openOrClosedShadowRoot;
 
 
-function getShadowedPrototypes(node: Node): object[] | null {
-    if(node instanceof HTMLFormElement) return ELEMENT_PROTOTYPES;
-    if(node instanceof Element) return null;
-    if(node instanceof Document) return DOCUMENT_PROTOTYPES;
-    if(node instanceof Node) return null;
+function getNativeDescriptor(node: Node, property: string): PropertyDescriptor | null {
+    if(!SHADOWING_TAGS.includes(toStringTag.call(node))) return null;
 
-    // Node of another realm (e.g., within a frame)
-    let prototypes: object[] | null | undefined = foreignPrototypes.get(node);
+    // Off the node's own prototypes: no globals of this realm, which need not be the node's (nor exist)
+    const prototype: object | null = Object.getPrototypeOf(node);
 
-    if(prototypes === undefined) {
-        const tag: string = Object.prototype.toString.call(node);
+    if(!prototype) return null;
 
-        prototypes = (tag === FOREIGN_FORM_TAG)
-            ? ELEMENT_PROTOTYPES
-            : (FOREIGN_DOCUMENT_TAGS.includes(tag) ? DOCUMENT_PROTOTYPES : null);
+    let descriptors: Map<string, PropertyDescriptor | null> | undefined = nativeDescriptors.get(prototype);
 
-        foreignPrototypes.set(node, prototypes);
+    if(!descriptors) {
+        descriptors = new Map();
+
+        nativeDescriptors.set(prototype, descriptors);
     }
-
-    return prototypes;
-}
-
-function getNativeDescriptor(prototypes: object[], property: string): PropertyDescriptor | null {
-    const descriptors: Map<string, PropertyDescriptor | null> = nativeDescriptors.get(prototypes) as Map<string, PropertyDescriptor | null>;
 
     let descriptor: PropertyDescriptor | null | undefined = descriptors.get(property);
 
     if(descriptor === undefined) {
         descriptor = null;
 
-        for(const prototype of prototypes) {
-            descriptor = Object.getOwnPropertyDescriptor(prototype, property) ?? null;
-
-            if(descriptor) break;
+        for(let current: object | null = prototype; current && !descriptor; current = Object.getPrototypeOf(current)) {
+            descriptor = Object.getOwnPropertyDescriptor(current, property) ?? null;
         }
 
         descriptors.set(property, descriptor);
@@ -81,8 +74,7 @@ export function readProperty<T>(node: Node, property: string): T | undefined {
     // DOM members live on prototypes: an own property is either a named item shadowing one, or an expando
     if(!hasOwnProperty.call(node, property)) return (node as any)[property];
 
-    const prototypes: object[] | null = getShadowedPrototypes(node);
-    const descriptor: PropertyDescriptor | null = prototypes && getNativeDescriptor(prototypes, property);
+    const descriptor: PropertyDescriptor | null = getNativeDescriptor(node, property);
 
     if(!descriptor) return (node as any)[property];
 
@@ -95,8 +87,7 @@ export function readProperty<T>(node: Node, property: string): T | undefined {
 export function callMethod<T>(node: Node, method: string, ...args: unknown[]): T {
     if(!hasOwnProperty.call(node, method)) return (node as any)[method](...args);
 
-    const prototypes: object[] | null = getShadowedPrototypes(node);
-    const descriptor: PropertyDescriptor | null = prototypes && getNativeDescriptor(prototypes, method);
+    const descriptor: PropertyDescriptor | null = getNativeDescriptor(node, method);
 
     return (descriptor?.value ?? (node as any)[method]).apply(node, args);
 }
@@ -110,7 +101,24 @@ export function getOwnerDocument(node: Node): Document {
 }
 
 /**
+ * Style computed by the element's own window, or this realm's where its document has none (e.g., one created by 'createHTMLDocument').
+ * None only outside a browser, where neither exists (e.g., Node, with a jsdom document without a window).
+ */
+export function getComputedStyleOf(element: Element, pseudoElement?: string): CSSStyleDeclaration | null {
+    const view: Pick<Window, "getComputedStyle"> | null = getOwnerDocument(element)?.defaultView
+        ?? ((typeof (globalThis as any).getComputedStyle === "function") ? globalThis as unknown as Window : null);
+
+    return view ? view.getComputedStyle(element, pseudoElement) : null;
+}
+
+function getRegistry(node: Node): Registry {
+    // Of the node's realm (e.g., within a frame): recorded by the instance exposing them there
+    return ((getOwnerDocument(node)?.defaultView as any)?.[REGISTRY_KEY] as Registry | undefined) ?? registry;
+}
+
+/**
  * Record closed shadow roots attached from now on, so they can be traversed.
+ * To be called before the page attaches them (e.g., at document start).
  */
 export function exposeClosedShadowRoots(): void {
     if(registry.isExposingClosedShadowRoots) return;
@@ -130,23 +138,46 @@ export function exposeClosedShadowRoots(): void {
     });
 }
 
+/**
+ * Record the types of event listeners added from now on, so they can be read.
+ * To be called before the page adds them (e.g., at document start).
+ */
+export function exposeEventListeners(): void {
+    if(registry.isExposingEventListeners) return;
+
+    registry.isExposingEventListeners = true;
+
+    EventTarget.prototype.addEventListener = new Proxy(EventTarget.prototype.addEventListener, {
+        apply(target: EventTarget["addEventListener"], thisArg: EventTarget, args: Parameters<EventTarget["addEventListener"]>): void {
+            Reflect.apply(target, thisArg, args);
+
+            // Not added without a listener
+            if(!args[1]) return;
+
+            let types: Set<string> | undefined = registry.eventTypes.get(thisArg);
+
+            if(!types) {
+                types = new Set();
+
+                registry.eventTypes.set(thisArg, types);
+            }
+
+            // Removal is not recorded: a listener may have been removed since
+            types.add(String(args[0]).toLowerCase());
+        }
+    });
+}
+
+export function getEventTypes(element: Element): Set<string> {
+    return getRegistry(element).eventTypes.get(element) ?? new Set();
+}
+
 export function getShadowRoot(element: Element): ShadowRoot | null {
-    const shadowRoot: ShadowRoot | null = readProperty<ShadowRoot | null>(element, "shadowRoot")
-        ?? registry.closedShadowRoots.get(element)
+    return readProperty<ShadowRoot | null>(element, "shadowRoot")
+        ?? getRegistry(element).closedShadowRoots.get(element)
         ?? (element as any).openOrClosedShadowRoot
         ?? openOrClosedShadowRoot?.(element)
         ?? null;
-
-    if(shadowRoot || (element instanceof Element)) return shadowRoot;
-
-    // Element of another realm: closed shadow roots are recorded by the instance exposing them there
-    try {
-        const view: any = getOwnerDocument(element)?.defaultView;
-
-        return (view?.[REGISTRY_KEY] as Registry | undefined)?.closedShadowRoots.get(element) ?? null;
-    } catch {
-        return null;
-    }
 }
 
 export function getVirtualShadowRoot(virtualElement: Element): ShadowRoot | null {
@@ -196,7 +227,7 @@ export function cloneWithShadow(node: Element, targetDocument: Document): Elemen
 
             for(const child of shadow.childNodes) {
                 clonedShadow.appendChild(
-                    (child.nodeType === Node.ELEMENT_NODE)
+                    (child.nodeType === ELEMENT_NODE)
                         ? cloneWithShadow(child as Element, targetDocument)
                         : targetDocument.importNode(child, true)
                 );
@@ -205,7 +236,7 @@ export function cloneWithShadow(node: Element, targetDocument: Document): Elemen
     }
 
     for(const child of readProperty<NodeListOf<ChildNode>>(node, "childNodes") as NodeListOf<ChildNode>) {
-        if(child.nodeType === Node.ELEMENT_NODE) {
+        if(child.nodeType === ELEMENT_NODE) {
             clone.appendChild(cloneWithShadow(child as Element, targetDocument));
         } else {
             clone.appendChild(targetDocument.importNode(child, true));

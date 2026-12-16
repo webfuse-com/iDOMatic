@@ -1,0 +1,49 @@
+<script>
+    // Before any shadow root is attached or listener added; twice: wrapped once only
+    window.idomatic.exposeClosedShadowRoots();
+    window.idomatic.exposeEventListeners();
+
+    const attachShadow = Element.prototype.attachShadow;
+    const addEventListener = EventTarget.prototype.addEventListener;
+
+    window.idomatic.exposeClosedShadowRoots();
+    window.idomatic.exposeEventListeners();
+
+    window.isWrappedOnce = (attachShadow === Element.prototype.attachShadow)
+        && (addEventListener === EventTarget.prototype.addEventListener);
+</script>
+<div id="TARGET">
+    <div class="closed-host"></div>
+    <div class="open-host"></div>
+    <div class="listened">Listened</div>
+    <!-- With an instance of its own: closed shadow roots recorded there, read from here -->
+    <iframe class="exposing" srcdoc="
+        <div class='closed-host'></div>
+        <script>
+            window.idomatic.exposeClosedShadowRoots();
+            document.querySelector('.closed-host').attachShadow({ mode: 'closed' }).innerHTML = '<b>Closed in frame</b>';
+        </script>
+    "></iframe>
+    <!-- Not exposing: its closed shadow root remains unreachable -->
+    <iframe class="unexposing" srcdoc="
+        <div class='closed-host'></div>
+        <script>
+            document.querySelector('.closed-host').attachShadow({ mode: 'closed' }).innerHTML = '<b>Unreachable</b>';
+        </script>
+    "></iframe>
+</div>
+<script>
+    const query = selector => document.querySelector(selector);
+
+    // Returned as before: content set through the root returned
+    query(".closed-host").attachShadow({ mode: "closed" }).innerHTML = "<b>Closed</b>";
+    query(".open-host").attachShadow({ mode: "open" }).innerHTML = "<b>Open</b>";
+
+    // Added as before: fired once
+    const listened = query(".listened");
+
+    listened.addEventListener("click", () => listened.dataset.clicks = String(Number(listened.dataset.clicks ?? 0) + 1));
+    listened.dispatchEvent(new MouseEvent("click"));
+
+    query("#TARGET").dataset.wrappedOnce = String(window.isWrappedOnce);
+</script>

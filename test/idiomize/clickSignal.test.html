@@ -1,0 +1,59 @@
+<style>
+    .pointer { cursor: pointer; }
+    .default { cursor: auto; }
+</style>
+<script>
+    // Before any listener is added
+    window.idomatic.exposeEventListeners();
+</script>
+<div id="TARGET">
+    <!-- Cursor -->
+    <div class="pointer">Clickable</div>
+    <div class="pointer">Outer <span class="pointer">inherited</span> <span>inherited</span></div>
+    <a href="#"><span class="pointer">Link</span></a>
+    <a class="pointer">Anchor without link</a>
+    <button class="pointer">Button</button>
+    <button><span class="pointer">Within button</span></button>
+    <div class="pointer" role="tab">Tab</div>
+    <label class="pointer"><input type="checkbox"> Label</label>
+    <div contenteditable="true" class="pointer">Editable</div>
+    <div>Plain <span class="pointer">Clickable within plain</span></div>
+    <div class="pointer">Outer <div class="default">Reset <span class="pointer">Nested</span></div></div>
+    <div>
+        <template shadowrootmode="open">
+            <span class="shadowed" style="cursor: pointer">In shadow</span>
+        </template>
+    </div>
+    <!-- Handlers -->
+    <div class="property">Handler property</div>
+    <div class="attribute" onclick="void 0">Handler attribute</div>
+    <div class="listener">Listener</div>
+    <div class="pointer-listener">Pointer listener</div>
+    <div class="key-listener">Key listener</div>
+    <div class="listener-outer">Outer <span class="listener-inner">inner</span></div>
+    <ul class="delegating-to-pointers">
+        <li class="pointer">Item</li>
+        <li class="pointer">Item</li>
+    </ul>
+    <div class="delegating-to-buttons"><button>Button</button></div>
+    <ul class="delegating-to-plain">
+        <li>Item</li>
+    </ul>
+</div>
+<script>
+    const query = selector => document.querySelector(selector);
+    const listen = (selector, type) => query(selector).addEventListener(type, () => {});
+
+    query(".property").onclick = () => {};
+    listen(".listener", "click");
+    listen(".pointer-listener", "pointerdown");
+    listen(".key-listener", "keydown");
+    listen(".listener-outer", "click");
+    listen(".listener-inner", "click");
+    listen(".delegating-to-pointers", "click");
+    listen(".delegating-to-buttons", "click");
+    listen(".delegating-to-plain", "click");
+
+    // Delegation to the root: neither given a role, nor keeping descendants from one
+    document.body.addEventListener("click", () => {});
+</script>

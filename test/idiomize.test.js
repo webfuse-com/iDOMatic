@@ -12,20 +12,20 @@ const TESTS = [
         verbatim: true
     },
     {
-        name: "textLabelAttributes",
-        callbacks: [ "normalizers.textLabelAttributes" ]
+        name: "textLabelAttribute",
+        callbacks: [ "normalizers.textLabelAttribute" ]
     },
     {
-        name: "svgs",
-        callbacks: [ "normalizers.svgs" ]
+        name: "svg",
+        callbacks: [ "normalizers.svg" ]
     },
     {
-        name: "iconClasses",
-        callbacks: [ [ "normalizers.iconClasses", { iconClassPrefixes: [ "fa", "icon" ] } ] ]
+        name: "iconClass",
+        callbacks: [ [ "normalizers.iconClass", { iconClassPrefixes: [ "fa", "icon" ] } ] ]
     },
     {
-        name: "iconClasses.glyphsOff",
-        callbacks: [ [ "normalizers.iconClasses", { iconClassPrefixes: [ "fa", "icon" ], iconGlyphs: false } ] ]
+        name: "iconClass.glyphsOff",
+        callbacks: [ [ "normalizers.iconClass", { iconClassPrefixes: [ "fa", "icon" ], iconGlyphs: false } ] ]
     },
     {
         name: "generatedText",
@@ -33,7 +33,7 @@ const TESTS = [
     },
     {
         name: "generatedText.withLabels",
-        callbacks: [ "normalizers.generatedText", "normalizers.iconClasses", "normalizers.textLabelAttributes" ]
+        callbacks: [ "normalizers.generatedText", "normalizers.iconClass", "normalizers.textLabelAttribute" ]
     },
     {
         name: "imageSource",
@@ -42,6 +42,13 @@ const TESTS = [
     {
         name: "formState",
         callbacks: [ "normalizers.formState" ]
+    },
+    {
+        name: "clickSignal",
+        callbacks: [ "normalizers.clickSignal" ]
+    },
+    {
+        name: "expose"
     },
 ];
 

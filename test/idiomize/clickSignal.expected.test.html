@@ -1,0 +1,103 @@
+<div id="TARGET">
+    <!-- Cursor -->
+    <div class="pointer" role="button">
+        Clickable
+    </div>
+    <div class="pointer" role="button">
+        Outer
+        <span class="pointer">
+            inherited
+        </span>
+        <span>
+            inherited
+        </span>
+    </div>
+    <a href="#">
+        <span class="pointer">
+            Link
+        </span>
+    </a>
+    <a class="pointer" role="button">
+        Anchor without link
+    </a>
+    <button class="pointer">
+        Button
+    </button>
+    <button>
+        <span class="pointer">
+            Within button
+        </span>
+    </button>
+    <div class="pointer" role="tab">
+        Tab
+    </div>
+    <label class="pointer">
+        <input type="checkbox">
+        Label
+    </label>
+    <div contenteditable="true" class="pointer">
+        Editable
+    </div>
+    <div>
+        Plain
+        <span class="pointer" role="button">
+            Clickable within plain
+        </span>
+    </div>
+    <div class="pointer" role="button">
+        Outer
+        <div class="default">
+            Reset
+            <span class="pointer">
+                Nested
+            </span>
+        </div>
+    </div>
+    <div>
+        <template shadowrootmode="open" shadowrootserializable="" shadowrootcustomelementregistry="">
+            <span class="shadowed" style="cursor: pointer" role="button">
+                In shadow
+            </span>
+        </template>
+    </div>
+    <!-- Handlers -->
+    <div class="property" role="button">
+        Handler property
+    </div>
+    <div class="attribute" onclick="void 0">
+        Handler attribute
+    </div>
+    <div class="listener" role="button">
+        Listener
+    </div>
+    <div class="pointer-listener" role="button">
+        Pointer listener
+    </div>
+    <div class="key-listener">
+        Key listener
+    </div>
+    <div class="listener-outer" role="button">
+        Outer
+        <span class="listener-inner">
+            inner
+        </span>
+    </div>
+    <ul class="delegating-to-pointers">
+        <li class="pointer" role="button">
+            Item
+        </li>
+        <li class="pointer" role="button">
+            Item
+        </li>
+    </ul>
+    <div class="delegating-to-buttons">
+        <button>
+            Button
+        </button>
+    </div>
+    <ul class="delegating-to-plain" role="button">
+        <li>
+            Item
+        </li>
+    </ul>
+</div>

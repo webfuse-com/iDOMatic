@@ -1,0 +1,72 @@
+<div id="TARGET" data-wrapped-once="true">
+    <div class="closed-host">
+        <template shadowrootmode="closed" shadowrootserializable="" shadowrootcustomelementregistry="">
+            <b>
+                Closed
+            </b>
+        </template>
+    </div>
+    <div class="open-host">
+        <template shadowrootmode="open" shadowrootserializable="" shadowrootcustomelementregistry="">
+            <b>
+                Open
+            </b>
+        </template>
+    </div>
+    <div class="listened" data-clicks="1">
+        Listened
+    </div>
+    <!-- With an instance of its own: closed shadow roots recorded there, read from here -->
+    <iframe class="exposing" srcdoc="
+        &lt;div class='closed-host'&gt;&lt;/div&gt;
+        &lt;script&gt;
+            window.idomatic.exposeClosedShadowRoots();
+            document.querySelector('.closed-host').attachShadow({ mode: 'closed' }).innerHTML = '&lt;b&gt;Closed in frame&lt;/b&gt;';
+        &lt;/script&gt;
+    ">
+        <html>
+            <head>
+            </head>
+            <body>
+                <div class="closed-host">
+                    <template shadowrootmode="closed" shadowrootserializable="" shadowrootcustomelementregistry="">
+                        <b>
+                            Closed in frame
+                        </b>
+                    </template>
+                </div>
+                <script>
+                    window.idomatic.exposeClosedShadowRoots();
+            document.querySelector('.closed-host').attachShadow({ mode: 'closed' }).innerHTML = '
+                    <b>
+                        Closed in frame
+                    </b>
+                    ';
+                </script>
+            </body>
+        </html>
+    </iframe>
+    <!-- Not exposing: its closed shadow root remains unreachable -->
+    <iframe class="unexposing" srcdoc="
+        &lt;div class='closed-host'&gt;&lt;/div&gt;
+        &lt;script&gt;
+            document.querySelector('.closed-host').attachShadow({ mode: 'closed' }).innerHTML = '&lt;b&gt;Unreachable&lt;/b&gt;';
+        &lt;/script&gt;
+    ">
+        <html>
+            <head>
+            </head>
+            <body>
+                <div class="closed-host">
+                </div>
+                <script>
+                    document.querySelector('.closed-host').attachShadow({ mode: 'closed' }).innerHTML = '
+                    <b>
+                        Unreachable
+                    </b>
+                    ';
+                </script>
+            </body>
+        </html>
+    </iframe>
+</div>

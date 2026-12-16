@@ -3,6 +3,9 @@ export * from "./types.js";
 export * as filters from "./filters/index.js";
 export * as normalizers from "./normalizers/index.js";
 
+// Before the page attaches shadow roots or adds listeners: for transforms to read them
+export { exposeClosedShadowRoots, exposeEventListeners } from "./util.dom.js";
+
 
 import { type TransformCallback, type TransformOptions } from "./types.js";
 import { transformWith } from "./transform.js";
