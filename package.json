@@ -15,7 +15,8 @@
     "build:types": "npx tsc",
     "build": "npm run build:lib && npm run build:types && npm run build:browser",
     "test:idiomize": "node ./test/idiomize.test.js",
-    "test": "npm run test:idiomize"
+    "test:idiomizeElement": "node ./test/idiomizeElement.test.js",
+    "test": "npm run test:idiomize && npm run test:idiomizeElement"
   },
   "repository": {
     "type": "git",
