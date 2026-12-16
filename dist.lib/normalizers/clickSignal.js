@@ -20,8 +20,27 @@ const INTERACTIVE_SELECTOR = [
   "textarea",
   "video[controls]",
   '[contenteditable]:not([contenteditable="false"])',
-  "[role]"
+  // Interactive roles only: not structural ones (e.g., 'list'), keeping nothing within from being clickable
+  ...[
+    "button",
+    "checkbox",
+    "combobox",
+    "link",
+    "listbox",
+    "menuitem",
+    "menuitemcheckbox",
+    "menuitemradio",
+    "option",
+    "radio",
+    "searchbox",
+    "slider",
+    "spinbutton",
+    "switch",
+    "tab",
+    "textbox"
+  ].map((role) => `[role~="${role}"]`)
 ].join(", ");
+const OWN_MEANING_SELECTOR = `${INTERACTIVE_SELECTOR}, [role]`;
 const DEFAULT_SETTINGS = Object.freeze({
   role: "button",
   eventTypes: Object.freeze([
@@ -61,7 +80,7 @@ function isDelegating(element) {
 }
 function isClickable(element, eventTypes) {
   if (hasTagName(element, ROOT_TAG_NAMES)) return false;
-  if (callMethod(element, "matches", INTERACTIVE_SELECTOR)) return false;
+  if (callMethod(element, "matches", OWN_MEANING_SELECTOR)) return false;
   return hasOwnPointerCursor(element) || hasHandler(element, eventTypes) && !isDelegating(element);
 }
 function hasClickableAncestor(element, eventTypes) {

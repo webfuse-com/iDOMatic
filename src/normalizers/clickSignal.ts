@@ -25,8 +25,14 @@ const INTERACTIVE_SELECTOR: string = [
     "textarea",
     "video[controls]",
     "[contenteditable]:not([contenteditable=\"false\"])",
-    "[role]"
+    // Interactive roles only: not structural ones (e.g., 'list'), keeping nothing within from being clickable
+    ...[
+        "button", "checkbox", "combobox", "link", "listbox", "menuitem", "menuitemcheckbox", "menuitemradio", "option",
+        "radio", "searchbox", "slider", "spinbutton", "switch", "tab", "textbox"
+    ].map((role: string) => `[role~="${role}"]`)
 ].join(", ");
+// Of a meaning of its own: interactive, or of any role stated
+const OWN_MEANING_SELECTOR: string = `${INTERACTIVE_SELECTOR}, [role]`;
 
 
 export interface ClickSignalSettings {
@@ -100,7 +106,7 @@ function isDelegating(element: Element): boolean {
 
 function isClickable(element: Element, eventTypes: readonly string[]): boolean {
     if(hasTagName(element, ROOT_TAG_NAMES)) return false;
-    if(callMethod<boolean>(element, "matches", INTERACTIVE_SELECTOR)) return false;
+    if(callMethod<boolean>(element, "matches", OWN_MEANING_SELECTOR)) return false;
 
     return hasOwnPointerCursor(element)
         || (hasHandler(element, eventTypes) && !isDelegating(element));

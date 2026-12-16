@@ -103,8 +103,8 @@ function create(settings: Partial<EmptyNodeSettings>): TransformCallback {
         // Whitespace only: kept as a space where it separates the surrounding line (e.g., 'a<span> </span>b')
         const display: string | undefined = getComputedStyleOf(liveElement)?.display;
 
-        // Not to be told where no style is computed
-        if(display === undefined) return;
+        // Not to be told where no style is computed (e.g., an element created, not rendered)
+        if(!display) return;
 
         return INLINE_DISPLAY_PATTERN.test(display)
             ? callMethod<Text>(getOwnerDocument(virtualElement), "createTextNode", SPACE)

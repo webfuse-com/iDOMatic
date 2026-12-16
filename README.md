@@ -4,25 +4,56 @@
 
 ### Example
 
-``` js
-import { idiomize, filters, normalizers } from "@webfuse-com/idomatic";
+``` html
+<section id="menu" class="container" data-v-7f3a2b>
+  <!-- Pizza menu -->
+  <div>
+    <div><h1 role="heading">Our Pizza</h1></div>
+  </div>
+  <ul role="list">
+    <li>
+      <svg viewBox="0 0 24 24"><title>Margherita</title><path d="M12 2 2 22h20z"/></svg>
+      <h2>Margherita</h2>
+      <p>
+        Mozzarella,   tomatoes and basil.
+      </p>
+      <span aria-hidden="false"></span>
+      <button type="submit" title="Add to order" onclick="add(1)"></button>
+    </li>
+    <li>
+      <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==" alt="Capricciosa" loading="lazy">
+      <h2>Capricciosa</h2>
+      <p>Ham, mushrooms,<br> artichokes and olives.</p>
+      <span><i class="fa fa-star"></i> Bestseller</span>
+      <div style="cursor: pointer">Details</div>
+    </li>
+  </ul>
+  <img src="https://pixel.example.com/t.gif" width="1" height="1">
+  <script>trackView("menu");</script>
+</section>
+```
 
-// Create an idiomatic DOM snapshot:
-const idiomaticDOMSnapshot = () => {
-  return idiomize(document, [
-    normalizers.svg,
-    normalizers.textLabelAttribute,
-    filters.element,
-    filters.attribute,
-    filters.emptyNode,
-    filters.whitespace
-  ])?.outerHTML;
-};
+<p align="center">↓</p>
 
-// Configure a callback:
-idiomize(document, [
-  normalizers.iconClass.withSettings({ iconClassPrefixes: [ "fa" ] })
-]);
+``` html
+<section id="menu" class="container">
+  <h1>Our Pizza</h1>
+  <ul>
+    <li>
+      <img alt="Margherita">
+      <h2>Margherita</h2>
+      <p>Mozzarella, tomatoes and basil.</p>
+      <button>Add to order</button>
+    </li>
+    <li>
+      <img src="data:image/png;base64,…" alt="Capricciosa">
+      <h2>Capricciosa</h2>
+      <p>Ham, mushrooms,<br>artichokes and olives.</p>
+      <span><i><img alt="star"></i> Bestseller</span>
+      <div role="button">Details</div>
+    </li>
+  </ul>
+</section>
 ```
 
 ### Integration

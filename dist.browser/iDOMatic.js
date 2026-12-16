@@ -740,7 +740,7 @@
       if (content === CONTENT) return;
       if (content === EMPTY) return null;
       const display = getComputedStyleOf(liveElement)?.display;
-      if (display === void 0) return;
+      if (!display) return;
       return INLINE_DISPLAY_PATTERN.test(display) ? callMethod(getOwnerDocument(virtualElement), "createTextNode", SPACE) : null;
     };
   }
@@ -1089,7 +1089,7 @@
   function getFlow(element, collapse) {
     const liveElement = getLiveCounterpart(element);
     const style = liveElement && getComputedStyleOf(liveElement);
-    if (!style) return IN_BETWEEN;
+    if (!style?.display) return IN_BETWEEN;
     if (style.display === NONE_DISPLAY) return NONE;
     const tagName = getTagName(element).toUpperCase();
     if (LINE_BREAK_TAG_NAMES.includes(tagName)) return LINE_EDGE;
@@ -1321,8 +1321,27 @@
     "textarea",
     "video[controls]",
     '[contenteditable]:not([contenteditable="false"])',
-    "[role]"
+    // Interactive roles only: not structural ones (e.g., 'list'), keeping nothing within from being clickable
+    ...[
+      "button",
+      "checkbox",
+      "combobox",
+      "link",
+      "listbox",
+      "menuitem",
+      "menuitemcheckbox",
+      "menuitemradio",
+      "option",
+      "radio",
+      "searchbox",
+      "slider",
+      "spinbutton",
+      "switch",
+      "tab",
+      "textbox"
+    ].map((role) => `[role~="${role}"]`)
   ].join(", ");
+  var OWN_MEANING_SELECTOR = `${INTERACTIVE_SELECTOR}, [role]`;
   var DEFAULT_SETTINGS10 = Object.freeze({
     role: "button",
     eventTypes: Object.freeze([
@@ -1362,7 +1381,7 @@
   }
   function isClickable(element, eventTypes) {
     if (hasTagName(element, ROOT_TAG_NAMES)) return false;
-    if (callMethod(element, "matches", INTERACTIVE_SELECTOR)) return false;
+    if (callMethod(element, "matches", OWN_MEANING_SELECTOR)) return false;
     return hasOwnPointerCursor(element) || hasHandler(element, eventTypes) && !isDelegating(element);
   }
   function hasClickableAncestor(element, eventTypes) {

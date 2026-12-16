@@ -91,7 +91,7 @@ function create(settings) {
     if (content === CONTENT) return;
     if (content === EMPTY) return null;
     const display = getComputedStyleOf(liveElement)?.display;
-    if (display === void 0) return;
+    if (!display) return;
     return INLINE_DISPLAY_PATTERN.test(display) ? callMethod(getOwnerDocument(virtualElement), "createTextNode", SPACE) : null;
   };
 }

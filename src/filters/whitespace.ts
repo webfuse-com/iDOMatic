@@ -82,7 +82,8 @@ function getFlow(element: Element, collapse: string): string {
     const liveElement: Element | null = getLiveCounterpart(element);
     const style: CSSStyleDeclaration | null = liveElement && getComputedStyleOf(liveElement);
 
-    if(!style) return IN_BETWEEN;
+    // None computed (e.g., an element created, not rendered): in between, to be safe
+    if(!style?.display) return IN_BETWEEN;
     if(style.display === NONE_DISPLAY) return NONE;
 
     const tagName: string = getTagName(element).toUpperCase();

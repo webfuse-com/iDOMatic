@@ -67,6 +67,11 @@ export default {
             verbatim: true
         },
         {
+            name: "whitespace.fromNormalizers",
+            callbacks: [ [ "normalizers.iconClass", { iconClassPrefixes: [ "fa" ] } ], "filters.whitespace" ],
+            verbatim: true
+        },
+        {
             name: "whitespace.adjacent",
             callbacks: [ "filters.whitespace" ],
             verbatim: true

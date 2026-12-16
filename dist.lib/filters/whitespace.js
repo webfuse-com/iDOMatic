@@ -58,7 +58,7 @@ function isBlockContainer(style) {
 function getFlow(element, collapse) {
   const liveElement = getLiveCounterpart(element);
   const style = liveElement && getComputedStyleOf(liveElement);
-  if (!style) return IN_BETWEEN;
+  if (!style?.display) return IN_BETWEEN;
   if (style.display === NONE_DISPLAY) return NONE;
   const tagName = getTagName(element).toUpperCase();
   if (LINE_BREAK_TAG_NAMES.includes(tagName)) return LINE_EDGE;
