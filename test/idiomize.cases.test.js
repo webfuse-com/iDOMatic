@@ -2,6 +2,14 @@
 export default {
     filters: [
         {
+            name: "attribute",
+            callbacks: [ "filters.attribute" ]
+        },
+        {
+            name: "attribute.custom",
+            callbacks: [ [ "filters.attribute", { attributeNames: [ "class", "tabindex" ] } ] ]
+        },
+        {
             name: "comment",
             callbacks: [ "filters.comment" ]
         },
@@ -37,8 +45,12 @@ export default {
             callbacks: [ "filters.implicitRole" ]
         },
         {
-            name: "nonContent",
-            callbacks: [ "filters.nonContent" ]
+            name: "element",
+            callbacks: [ "filters.element" ]
+        },
+        {
+            name: "element.custom",
+            callbacks: [ [ "filters.element", { tagNames: [ "ASIDE" ], selectors: [ ".ad", "[data-cookie-banner]" ] } ] ]
         },
         {
             name: "redundantAria",
@@ -111,6 +123,7 @@ export default {
         }
     ],
     // Combined: normalizers first, recovering what the filters would otherwise remove; filters then, the structure last
+    // API: without callbacks
     api: [
         {
             name: "expose"
@@ -126,7 +139,8 @@ export default {
                 "normalizers.textLabelAttribute",
                 "normalizers.clickSignal",
                 "normalizers.url",
-                "filters.nonContent",
+                "filters.element",
+                "filters.attribute",
                 "filters.comment",
                 "filters.emptyAttribute",
                 "filters.defaultAttribute",

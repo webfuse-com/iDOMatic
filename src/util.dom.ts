@@ -29,9 +29,10 @@ export interface Registry {
 }
 
 /**
- * Listeners of a target, as the DOM tells them apart: by type, listener, and capture (added once, removed once).
+ * Listeners of a target, as the DOM tells them apart: by type, listener, and capture (added once, removed once). Of each,
+ * the marker unrecording it once it fired, where added 'once' (none otherwise).
  */
-export type EventListeners = Map<string, Map<EventListenerOrEventListenerObject, Set<boolean>>>;
+export type EventListeners = Map<string, Map<EventListenerOrEventListenerObject, Map<boolean, EventListener | null>>>;
 
 export const registry: Registry = ((globalThis as any)[REGISTRY_KEY] ??= {
     closedShadowRoots: new WeakMap(),
@@ -151,7 +152,21 @@ function getCapture(options: boolean | EventListenerOptions | undefined): boolea
     return (typeof options === "boolean") ? options : !!options?.capture;
 }
 
-function recordListener(target: EventTarget, type: string, listener: EventListenerOrEventListenerObject, capture: boolean): void {
+function getCaptures(
+    target: EventTarget,
+    type: string,
+    listener: EventListenerOrEventListenerObject
+): Map<boolean, EventListener | null> | undefined {
+    return registry.eventListeners.get(target)?.get(type)?.get(listener);
+}
+
+function recordListener(
+    target: EventTarget,
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    capture: boolean,
+    marker: EventListener | null
+): void {
     let listeners: EventListeners | undefined = registry.eventListeners.get(target);
 
     if(!listeners) {
@@ -160,37 +175,39 @@ function recordListener(target: EventTarget, type: string, listener: EventListen
         registry.eventListeners.set(target, listeners);
     }
 
-    let captures: Map<EventListenerOrEventListenerObject, Set<boolean>> | undefined = listeners.get(type);
+    let typeListeners: Map<EventListenerOrEventListenerObject, Map<boolean, EventListener | null>> | undefined = listeners.get(type);
 
-    if(!captures) {
-        captures = new Map();
+    if(!typeListeners) {
+        typeListeners = new Map();
 
-        listeners.set(type, captures);
+        listeners.set(type, typeListeners);
     }
 
-    captures.set(listener, (captures.get(listener) ?? new Set()).add(capture));
+    typeListeners.set(listener, (typeListeners.get(listener) ?? new Map()).set(capture, marker));
 }
 
 function unrecordListener(target: EventTarget, type: string, listener: EventListenerOrEventListenerObject, capture: boolean): void {
-    const captures: Map<EventListenerOrEventListenerObject, Set<boolean>> | undefined = registry.eventListeners.get(target)?.get(type);
-    const listenerCaptures: Set<boolean> | undefined = captures?.get(listener);
+    const typeListeners: Map<EventListenerOrEventListenerObject, Map<boolean, EventListener | null>> | undefined =
+        registry.eventListeners.get(target)?.get(type);
+    const captures: Map<boolean, EventListener | null> | undefined = typeListeners?.get(listener);
 
-    if(!listenerCaptures) return;
+    if(!captures) return;
 
-    listenerCaptures.delete(capture);
+    captures.delete(capture);
 
-    if(!listenerCaptures.size) {
-        captures?.delete(listener);
+    if(!captures.size) {
+        typeListeners?.delete(listener);
     }
 
-    if(!captures?.size) {
+    if(!typeListeners?.size) {
         registry.eventListeners.get(target)?.delete(type);
     }
 }
 
 /**
  * Record event listeners added and removed from now on, so they can be read.
- * To be called before the page adds them (e.g., at document start). Listeners removing themselves ('once') remain recorded.
+ * To be called before the page adds them (e.g., at document start). A 'once' listener is unrecorded once it fired, by a
+ * marker of its own run right after it: not where the listener stops immediate propagation.
  */
 export function exposeEventListeners(): void {
     if(registry.isExposingEventListeners) return;
@@ -198,22 +215,31 @@ export function exposeEventListeners(): void {
     registry.isExposingEventListeners = true;
 
     const addEventListener: EventTarget["addEventListener"] = EventTarget.prototype.addEventListener;
+    const removeEventListener: EventTarget["removeEventListener"] = EventTarget.prototype.removeEventListener;
 
     EventTarget.prototype.addEventListener = new Proxy(addEventListener, {
         apply(target: EventTarget["addEventListener"], thisArg: EventTarget, args: Parameters<EventTarget["addEventListener"]>): void {
+            const [ type, listener, options ] = args;
+            const capture: boolean = getCapture(options);
+            // Added already: ignored by the DOM, as by the record (no marker added anew)
+            const isAdded: boolean = !!listener && !!getCaptures(thisArg, type, listener)?.has(capture);
+
             Reflect.apply(target, thisArg, args);
 
-            const [ type, listener, options ] = args;
             const signal: AbortSignal | undefined = (typeof options === "object") ? options?.signal : undefined;
 
-            // Not added: without a listener, or of a signal aborted already
-            if(!listener || signal?.aborted) return;
+            // Not added: without a listener, of a signal aborted already, or added already
+            if(!listener || signal?.aborted || isAdded) return;
 
-            const capture: boolean = getCapture(options);
+            // Run right after it, where it runs: in the same phase, on the same target, added after it
+            const marker: EventListener | null = ((typeof options === "object") && options?.once)
+                ? () => unrecordListener(thisArg, type, listener, capture)
+                : null;
 
-            recordListener(thisArg, type, listener, capture);
+            recordListener(thisArg, type, listener, capture, marker);
 
-            // Removed once aborted: by the original method, not to record a listener of the signal itself
+            // By the original methods: not to record listeners of the library itself
+            marker && Reflect.apply(addEventListener, thisArg, [ type, marker, { capture, once: true, signal } ]);
             signal && Reflect.apply(addEventListener, signal, [
                 "abort",
                 () => unrecordListener(thisArg, type, listener, capture),
@@ -222,13 +248,21 @@ export function exposeEventListeners(): void {
         }
     });
 
-    EventTarget.prototype.removeEventListener = new Proxy(EventTarget.prototype.removeEventListener, {
+    EventTarget.prototype.removeEventListener = new Proxy(removeEventListener, {
         apply(target: EventTarget["removeEventListener"], thisArg: EventTarget, args: Parameters<EventTarget["removeEventListener"]>): void {
             Reflect.apply(target, thisArg, args);
 
             const [ type, listener, options ] = args;
 
-            listener && unrecordListener(thisArg, type, listener, getCapture(options));
+            if(!listener) return;
+
+            const capture: boolean = getCapture(options);
+            const marker: EventListener | null | undefined = getCaptures(thisArg, type, listener)?.get(capture);
+
+            unrecordListener(thisArg, type, listener, capture);
+
+            // Its marker along with it: not to unrecord the listener once added anew
+            marker && Reflect.apply(removeEventListener, thisArg, [ type, marker, capture ]);
         }
     });
 }
@@ -331,4 +365,3 @@ export function cloneWithShadow(node: Element, targetDocument: Document): Elemen
 
     return clone;
 }
-

@@ -14,12 +14,15 @@ const SPACES_AROUND_BREAK_PATTERN = / ?\n ?/g;
 const LEADING_SPACE_PATTERN = /^ /;
 const INLINE = "inline";
 const NONE = "none";
+const LINE_EDGE = "line-edge";
 const IN_BETWEEN = "in-between";
 const NONE_DISPLAY = "none";
-const INLINE_DISPLAYS = ["inline", "contents"];
+const CONTENTS_DISPLAY = "contents";
+const INLINE_DISPLAY_PREFIX = "inline";
+const INLINE_DISPLAYS = ["inline", CONTENTS_DISPLAY];
+const LINE_BREAK_TAG_NAMES = ["BR"];
 const REPLACED_TAG_NAMES = [
   "AUDIO",
-  "BR",
   "CANVAS",
   "EMBED",
   "IFRAME",
@@ -33,6 +36,7 @@ const REPLACED_TAG_NAMES = [
   "VIDEO",
   "WBR"
 ];
+const TRAILING_SPACE_PATTERN = / $/;
 const COLLAPSE = "collapse";
 const PRESERVE_BREAKS = "preserve-breaks";
 const LEGACY_COLLAPSE_KEYWORDS = {
@@ -48,13 +52,27 @@ function getCollapse(style) {
 function collapseText(text, collapse) {
   return collapse === PRESERVE_BREAKS ? text.replace(SPACE_PATTERN, " ").replace(SPACES_AROUND_BREAK_PATTERN, "\n") : text.replace(WHITESPACE_PATTERN, " ");
 }
+function isBlockContainer(style) {
+  return !INLINE_DISPLAYS.includes(style.display) && style.display !== NONE_DISPLAY;
+}
 function getFlow(element, collapse) {
   const liveElement = getLiveCounterpart(element);
   const style = liveElement && getComputedStyleOf(liveElement);
   if (!style) return IN_BETWEEN;
   if (style.display === NONE_DISPLAY) return NONE;
-  if (!INLINE_DISPLAYS.includes(style.display) || REPLACED_TAG_NAMES.includes(getTagName(element).toUpperCase()) || getCollapse(style) !== collapse) return IN_BETWEEN;
+  const tagName = getTagName(element).toUpperCase();
+  if (LINE_BREAK_TAG_NAMES.includes(tagName)) return LINE_EDGE;
+  if (!style.display.startsWith(INLINE_DISPLAY_PREFIX) && style.display !== CONTENTS_DISPLAY) return LINE_EDGE;
+  if (!INLINE_DISPLAYS.includes(style.display) || REPLACED_TAG_NAMES.includes(tagName) || getCollapse(style) !== collapse) return IN_BETWEEN;
   return INLINE;
+}
+function endLine(run) {
+  const text = run.lastText?.nodeValue ?? "";
+  if (run.lastText && TRAILING_SPACE_PATTERN.test(text)) {
+    run.lastText.nodeValue = text.replace(TRAILING_SPACE_PATTERN, "");
+  }
+  run.lastText = null;
+  run.isAfterSpace = true;
 }
 function collapseRun(parent, collapse, run) {
   for (const child of readProperty(parent, "childNodes")) {
@@ -63,8 +81,11 @@ function collapseRun(parent, collapse, run) {
       const flow = getFlow(child, collapse);
       if (flow === INLINE) {
         collapseRun(child, collapse, run);
+      } else if (flow === LINE_EDGE) {
+        endLine(run);
       } else if (flow === IN_BETWEEN) {
         run.isAfterSpace = false;
+        run.lastText = null;
       }
       continue;
     }
@@ -75,6 +96,7 @@ function collapseRun(parent, collapse, run) {
     }
     if (text) {
       run.isAfterSpace = text.endsWith(" ");
+      run.lastText = child;
     }
     if (text !== child.nodeValue) {
       child.nodeValue = text;
@@ -87,8 +109,12 @@ function whitespace_default(liveElement, virtualElement) {
   if (!style) return;
   const collapse = getCollapse(style);
   if (collapse !== COLLAPSE && collapse !== PRESERVE_BREAKS) return;
+  const isBlock = isBlockContainer(style);
   for (const root of [virtualElement, getVirtualShadowRoot(virtualElement)]) {
-    root && collapseRun(root, collapse, { isAfterSpace: false });
+    if (!root) continue;
+    const run = { isAfterSpace: isBlock, lastText: null };
+    collapseRun(root, collapse, run);
+    isBlock && endLine(run);
   }
 }
 export {

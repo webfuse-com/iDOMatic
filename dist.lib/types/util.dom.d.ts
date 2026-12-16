@@ -11,9 +11,10 @@ export interface Registry {
     isExposingEventListeners: boolean;
 }
 /**
- * Listeners of a target, as the DOM tells them apart: by type, listener, and capture (added once, removed once).
+ * Listeners of a target, as the DOM tells them apart: by type, listener, and capture (added once, removed once). Of each,
+ * the marker unrecording it once it fired, where added 'once' (none otherwise).
  */
-export type EventListeners = Map<string, Map<EventListenerOrEventListenerObject, Set<boolean>>>;
+export type EventListeners = Map<string, Map<EventListenerOrEventListenerObject, Map<boolean, EventListener | null>>>;
 export declare const registry: Registry;
 /**
  * Read a property as defined by the DOM, even where a form control or named item shadows it.
@@ -37,7 +38,8 @@ export declare function getComputedStyleOf(element: Element, pseudoElement?: str
 export declare function exposeClosedShadowRoots(): void;
 /**
  * Record event listeners added and removed from now on, so they can be read.
- * To be called before the page adds them (e.g., at document start). Listeners removing themselves ('once') remain recorded.
+ * To be called before the page adds them (e.g., at document start). A 'once' listener is unrecorded once it fired, by a
+ * marker of its own run right after it: not where the listener stops immediate propagation.
  */
 export declare function exposeEventListeners(): void;
 export declare function getEventTypes(element: Element): Set<string>;

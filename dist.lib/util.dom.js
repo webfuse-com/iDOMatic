@@ -75,28 +75,31 @@ function exposeClosedShadowRoots() {
 function getCapture(options) {
   return typeof options === "boolean" ? options : !!options?.capture;
 }
-function recordListener(target, type, listener, capture) {
+function getCaptures(target, type, listener) {
+  return registry.eventListeners.get(target)?.get(type)?.get(listener);
+}
+function recordListener(target, type, listener, capture, marker) {
   let listeners = registry.eventListeners.get(target);
   if (!listeners) {
     listeners = /* @__PURE__ */ new Map();
     registry.eventListeners.set(target, listeners);
   }
-  let captures = listeners.get(type);
-  if (!captures) {
-    captures = /* @__PURE__ */ new Map();
-    listeners.set(type, captures);
+  let typeListeners = listeners.get(type);
+  if (!typeListeners) {
+    typeListeners = /* @__PURE__ */ new Map();
+    listeners.set(type, typeListeners);
   }
-  captures.set(listener, (captures.get(listener) ?? /* @__PURE__ */ new Set()).add(capture));
+  typeListeners.set(listener, (typeListeners.get(listener) ?? /* @__PURE__ */ new Map()).set(capture, marker));
 }
 function unrecordListener(target, type, listener, capture) {
-  const captures = registry.eventListeners.get(target)?.get(type);
-  const listenerCaptures = captures?.get(listener);
-  if (!listenerCaptures) return;
-  listenerCaptures.delete(capture);
-  if (!listenerCaptures.size) {
-    captures?.delete(listener);
+  const typeListeners = registry.eventListeners.get(target)?.get(type);
+  const captures = typeListeners?.get(listener);
+  if (!captures) return;
+  captures.delete(capture);
+  if (!captures.size) {
+    typeListeners?.delete(listener);
   }
-  if (!captures?.size) {
+  if (!typeListeners?.size) {
     registry.eventListeners.get(target)?.delete(type);
   }
 }
@@ -104,14 +107,18 @@ function exposeEventListeners() {
   if (registry.isExposingEventListeners) return;
   registry.isExposingEventListeners = true;
   const addEventListener = EventTarget.prototype.addEventListener;
+  const removeEventListener = EventTarget.prototype.removeEventListener;
   EventTarget.prototype.addEventListener = new Proxy(addEventListener, {
     apply(target, thisArg, args) {
-      Reflect.apply(target, thisArg, args);
       const [type, listener, options] = args;
-      const signal = typeof options === "object" ? options?.signal : void 0;
-      if (!listener || signal?.aborted) return;
       const capture = getCapture(options);
-      recordListener(thisArg, type, listener, capture);
+      const isAdded = !!listener && !!getCaptures(thisArg, type, listener)?.has(capture);
+      Reflect.apply(target, thisArg, args);
+      const signal = typeof options === "object" ? options?.signal : void 0;
+      if (!listener || signal?.aborted || isAdded) return;
+      const marker = typeof options === "object" && options?.once ? () => unrecordListener(thisArg, type, listener, capture) : null;
+      recordListener(thisArg, type, listener, capture, marker);
+      marker && Reflect.apply(addEventListener, thisArg, [type, marker, { capture, once: true, signal }]);
       signal && Reflect.apply(addEventListener, signal, [
         "abort",
         () => unrecordListener(thisArg, type, listener, capture),
@@ -119,11 +126,15 @@ function exposeEventListeners() {
       ]);
     }
   });
-  EventTarget.prototype.removeEventListener = new Proxy(EventTarget.prototype.removeEventListener, {
+  EventTarget.prototype.removeEventListener = new Proxy(removeEventListener, {
     apply(target, thisArg, args) {
       Reflect.apply(target, thisArg, args);
       const [type, listener, options] = args;
-      listener && unrecordListener(thisArg, type, listener, getCapture(options));
+      if (!listener) return;
+      const capture = getCapture(options);
+      const marker = getCaptures(thisArg, type, listener)?.get(capture);
+      unrecordListener(thisArg, type, listener, capture);
+      marker && Reflect.apply(removeEventListener, thisArg, [type, marker, capture]);
     }
   });
 }

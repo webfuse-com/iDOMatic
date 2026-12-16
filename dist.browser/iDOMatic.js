@@ -9,21 +9,22 @@
   // src/filters/index.ts
   var filters_exports = {};
   __export(filters_exports, {
+    attribute: () => attribute_default,
     comment: () => comment_default,
     defaultAttribute: () => defaultAttribute_default,
+    element: () => element_default,
     emptyAttribute: () => emptyAttribute_default,
     emptyImage: () => emptyImage_default,
     emptyNode: () => emptyNode_default,
     implicitRole: () => implicitRole_default,
-    nonContent: () => nonContent_default,
     redundantAria: () => redundantAria_default,
     whitespace: () => whitespace_default
   });
 
   // src/util.callback.ts
-  function configurable(create18) {
-    return Object.assign(create18({}), {
-      withSettings: (settings = {}) => create18(settings)
+  function configurable(create19) {
+    return Object.assign(create19({}), {
+      withSettings: (settings = {}) => create19(settings)
     });
   }
 
@@ -105,28 +106,31 @@
   function getCapture(options) {
     return typeof options === "boolean" ? options : !!options?.capture;
   }
-  function recordListener(target, type, listener, capture) {
+  function getCaptures(target, type, listener) {
+    return registry.eventListeners.get(target)?.get(type)?.get(listener);
+  }
+  function recordListener(target, type, listener, capture, marker) {
     let listeners = registry.eventListeners.get(target);
     if (!listeners) {
       listeners = /* @__PURE__ */ new Map();
       registry.eventListeners.set(target, listeners);
     }
-    let captures = listeners.get(type);
-    if (!captures) {
-      captures = /* @__PURE__ */ new Map();
-      listeners.set(type, captures);
+    let typeListeners = listeners.get(type);
+    if (!typeListeners) {
+      typeListeners = /* @__PURE__ */ new Map();
+      listeners.set(type, typeListeners);
     }
-    captures.set(listener, (captures.get(listener) ?? /* @__PURE__ */ new Set()).add(capture));
+    typeListeners.set(listener, (typeListeners.get(listener) ?? /* @__PURE__ */ new Map()).set(capture, marker));
   }
   function unrecordListener(target, type, listener, capture) {
-    const captures = registry.eventListeners.get(target)?.get(type);
-    const listenerCaptures = captures?.get(listener);
-    if (!listenerCaptures) return;
-    listenerCaptures.delete(capture);
-    if (!listenerCaptures.size) {
-      captures?.delete(listener);
+    const typeListeners = registry.eventListeners.get(target)?.get(type);
+    const captures = typeListeners?.get(listener);
+    if (!captures) return;
+    captures.delete(capture);
+    if (!captures.size) {
+      typeListeners?.delete(listener);
     }
-    if (!captures?.size) {
+    if (!typeListeners?.size) {
       registry.eventListeners.get(target)?.delete(type);
     }
   }
@@ -134,14 +138,18 @@
     if (registry.isExposingEventListeners) return;
     registry.isExposingEventListeners = true;
     const addEventListener = EventTarget.prototype.addEventListener;
+    const removeEventListener = EventTarget.prototype.removeEventListener;
     EventTarget.prototype.addEventListener = new Proxy(addEventListener, {
       apply(target, thisArg, args) {
-        Reflect.apply(target, thisArg, args);
         const [type, listener, options] = args;
-        const signal = typeof options === "object" ? options?.signal : void 0;
-        if (!listener || signal?.aborted) return;
         const capture = getCapture(options);
-        recordListener(thisArg, type, listener, capture);
+        const isAdded = !!listener && !!getCaptures(thisArg, type, listener)?.has(capture);
+        Reflect.apply(target, thisArg, args);
+        const signal = typeof options === "object" ? options?.signal : void 0;
+        if (!listener || signal?.aborted || isAdded) return;
+        const marker = typeof options === "object" && options?.once ? () => unrecordListener(thisArg, type, listener, capture) : null;
+        recordListener(thisArg, type, listener, capture, marker);
+        marker && Reflect.apply(addEventListener, thisArg, [type, marker, { capture, once: true, signal }]);
         signal && Reflect.apply(addEventListener, signal, [
           "abort",
           () => unrecordListener(thisArg, type, listener, capture),
@@ -149,11 +157,15 @@
         ]);
       }
     });
-    EventTarget.prototype.removeEventListener = new Proxy(EventTarget.prototype.removeEventListener, {
+    EventTarget.prototype.removeEventListener = new Proxy(removeEventListener, {
       apply(target, thisArg, args) {
         Reflect.apply(target, thisArg, args);
         const [type, listener, options] = args;
-        listener && unrecordListener(thisArg, type, listener, getCapture(options));
+        if (!listener) return;
+        const capture = getCapture(options);
+        const marker = getCaptures(thisArg, type, listener)?.get(capture);
+        unrecordListener(thisArg, type, listener, capture);
+        marker && Reflect.apply(removeEventListener, thisArg, [type, marker, capture]);
       }
     });
   }
@@ -220,9 +232,55 @@
     return clone;
   }
 
+  // src/filters/attribute.ts
+  var DEFAULT_SETTINGS = Object.freeze({
+    attributeNames: Object.freeze([
+      // Presentation
+      "style",
+      // Loading and security
+      "blocking",
+      "crossorigin",
+      "decoding",
+      "elementtiming",
+      "fetchpriority",
+      "integrity",
+      "loading",
+      "nonce",
+      "referrerpolicy",
+      // Frameworks
+      "data-reactid",
+      "data-reactroot",
+      "ng-version",
+      "x-cloak"
+    ]),
+    attributePatterns: Object.freeze([
+      // Event handlers: code
+      /^on/,
+      // Frameworks: scoped styles, and debugging
+      /^data-v-/,
+      /^_ngcontent-/,
+      /^_nghost-/,
+      /^ng-reflect-/
+    ])
+  });
+  function create(settings) {
+    const attributeNames = (settings.attributeNames ?? DEFAULT_SETTINGS.attributeNames).map((name) => name.toLowerCase());
+    const attributePatterns = settings.attributePatterns ?? DEFAULT_SETTINGS.attributePatterns;
+    return (_liveElement, virtualElement) => {
+      const removedAttributeNames = [...readProperty(virtualElement, "attributes")].map((attribute) => attribute.name).filter((name) => {
+        const lowerCaseName = name.toLowerCase();
+        return attributeNames.includes(lowerCaseName) || attributePatterns.some((pattern) => pattern.test(lowerCaseName));
+      });
+      for (const name of removedAttributeNames) {
+        callMethod(virtualElement, "removeAttribute", name);
+      }
+    };
+  }
+  var attribute_default = configurable(create);
+
   // src/filters/comment.ts
   var COMMENT_NODE = 8;
-  var DEFAULT_SETTINGS = Object.freeze({});
+  var DEFAULT_SETTINGS2 = Object.freeze({});
   function removeComments(parent) {
     if (!parent) return;
     for (const child of [...readProperty(parent, "childNodes")]) {
@@ -231,13 +289,13 @@
       }
     }
   }
-  function create(_settings) {
+  function create2(_settings) {
     return (_liveElement, virtualElement) => {
       removeComments(virtualElement);
       removeComments(getVirtualShadowRoot(virtualElement));
     };
   }
-  var comment_default = configurable(create);
+  var comment_default = configurable(create2);
 
   // src/filters/defaultAttribute.ts
   var HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
@@ -345,14 +403,14 @@
       kind: { values: ["subtitles"] }
     }
   };
-  var DEFAULT_SETTINGS2 = Object.freeze({});
+  var DEFAULT_SETTINGS3 = Object.freeze({});
   function hasAttribute(element, attributeName) {
     return callMethod(element, "hasAttribute", attributeName);
   }
   function hasToken(element, attributeName, token) {
     return (callMethod(element, "getAttribute", attributeName) ?? "").toLowerCase().split(TOKEN_SEPARATOR_PATTERN).includes(token);
   }
-  function create2(_settings) {
+  function create3(_settings) {
     return (_liveElement, virtualElement) => {
       if (readProperty(virtualElement, "namespaceURI") !== HTML_NAMESPACE) return;
       const defaults = {
@@ -367,12 +425,59 @@
       }
     };
   }
-  var defaultAttribute_default = configurable(create2);
+  var defaultAttribute_default = configurable(create3);
+
+  // src/filters/element.ts
+  var SCRIPT_TAG_NAME = "SCRIPT";
+  var LINK_TAG_NAME = "LINK";
+  var TYPE_ATTRIBUTE_NAME = "type";
+  var REL_ATTRIBUTE_NAME = "rel";
+  var TOKEN_SEPARATOR_PATTERN2 = /[ \t\n\f\r]+/;
+  var DEFAULT_SETTINGS4 = Object.freeze({
+    tagNames: Object.freeze(["NOSCRIPT", "SCRIPT", "STYLE", "TEMPLATE"]),
+    selectors: Object.freeze([]),
+    preservedScriptTypes: Object.freeze(["application/ld+json"]),
+    resourceLinkRelations: Object.freeze([
+      "apple-touch-icon",
+      "dns-prefetch",
+      "icon",
+      "manifest",
+      "mask-icon",
+      "modulepreload",
+      "preconnect",
+      "prefetch",
+      "preload",
+      "shortcut",
+      "stylesheet"
+    ])
+  });
+  function getAttributeTokens(element, attributeName) {
+    return (callMethod(element, "getAttribute", attributeName) ?? "").toLowerCase().split(TOKEN_SEPARATOR_PATTERN2).filter(Boolean);
+  }
+  function create4(settings) {
+    const tagNames = (settings.tagNames ?? DEFAULT_SETTINGS4.tagNames).map((tagName) => tagName.toUpperCase());
+    const preservedScriptTypes = (settings.preservedScriptTypes ?? DEFAULT_SETTINGS4.preservedScriptTypes).map((type) => type.toLowerCase());
+    const resourceLinkRelations = (settings.resourceLinkRelations ?? DEFAULT_SETTINGS4.resourceLinkRelations).map((relation) => relation.toLowerCase());
+    const selector = (settings.selectors ?? DEFAULT_SETTINGS4.selectors).join(", ");
+    return (_liveElement, virtualElement) => {
+      if (selector && callMethod(virtualElement, "matches", selector)) return null;
+      const tagName = getTagName(virtualElement).toUpperCase();
+      if (tagName === LINK_TAG_NAME) {
+        const relations = getAttributeTokens(virtualElement, REL_ATTRIBUTE_NAME);
+        if (relations.length && relations.every((relation) => resourceLinkRelations.includes(relation))) return null;
+        return;
+      }
+      if (!tagNames.includes(tagName)) return;
+      if (tagName === SCRIPT_TAG_NAME && preservedScriptTypes.includes(getAttributeTokens(virtualElement, TYPE_ATTRIBUTE_NAME).join(" "))) return;
+      return null;
+    };
+  }
+  var element_default = configurable(create4);
 
   // src/filters/emptyAttribute.ts
   var EMPTY_VALUE_PATTERN = /^[ \t\n\f\r]*$/;
   var DATA_ATTRIBUTE_PREFIX = "data-";
-  var DEFAULT_SETTINGS3 = Object.freeze({
+  var DEFAULT_SETTINGS5 = Object.freeze({
     preservedAttributeNames: Object.freeze([
       // Boolean: by presence
       "allowfullscreen",
@@ -418,9 +523,9 @@
     ]),
     dataAttributes: true
   });
-  function create3(settings) {
-    const preservedAttributeNames = (settings.preservedAttributeNames ?? DEFAULT_SETTINGS3.preservedAttributeNames).map((name) => name.toLowerCase());
-    const dataAttributes = settings.dataAttributes ?? DEFAULT_SETTINGS3.dataAttributes;
+  function create5(settings) {
+    const preservedAttributeNames = (settings.preservedAttributeNames ?? DEFAULT_SETTINGS5.preservedAttributeNames).map((name) => name.toLowerCase());
+    const dataAttributes = settings.dataAttributes ?? DEFAULT_SETTINGS5.dataAttributes;
     return (_liveElement, virtualElement) => {
       const emptyAttributeNames = [...readProperty(virtualElement, "attributes")].filter((attribute) => EMPTY_VALUE_PATTERN.test(attribute.value)).map((attribute) => attribute.name).filter((name) => {
         const lowerCaseName = name.toLowerCase();
@@ -431,7 +536,7 @@
       }
     };
   }
-  var emptyAttribute_default = configurable(create3);
+  var emptyAttribute_default = configurable(create5);
 
   // src/filters/emptyImage.ts
   var HTML_NAMESPACE2 = "http://www.w3.org/1999/xhtml";
@@ -439,8 +544,9 @@
   var PICTURE_TAG_NAME = "PICTURE";
   var SOURCE_ATTRIBUTE_NAMES = ["src", "srcset"];
   var PICTURE_SOURCE_SELECTOR = "source[srcset]";
-  var DEFAULT_SETTINGS4 = Object.freeze({
-    labelAttributeNames: Object.freeze(["alt", "aria-label", "aria-labelledby", "title"])
+  var DEFAULT_SETTINGS6 = Object.freeze({
+    labelAttributeNames: Object.freeze(["alt", "aria-label", "aria-labelledby", "title"]),
+    pixelSize: 1
   });
   function hasValue(element, attributeName) {
     return !!callMethod(element, "getAttribute", attributeName)?.trim();
@@ -451,17 +557,29 @@
     if (!parent || getTagName(parent).toUpperCase() !== PICTURE_TAG_NAME) return false;
     return [...callMethod(parent, "querySelectorAll", PICTURE_SOURCE_SELECTOR)].some((source) => hasValue(source, "srcset"));
   }
-  function create4(settings) {
-    const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS4.labelAttributeNames;
-    return (_liveElement, virtualElement) => {
+  function isWithin(width, height, pixelSize) {
+    return width > 0 && height > 0 && width <= pixelSize && height <= pixelSize;
+  }
+  function isPixel(virtualImage, liveImage, pixelSize) {
+    const getAttributeSize = (attributeName) => parseFloat(callMethod(virtualImage, "getAttribute", attributeName) ?? "");
+    if (isWithin(getAttributeSize("width"), getAttributeSize("height"), pixelSize)) return true;
+    if (getTagName(liveImage).toUpperCase() !== IMAGE_TAG_NAME) return false;
+    if (isWithin(readProperty(liveImage, "naturalWidth") ?? 0, readProperty(liveImage, "naturalHeight") ?? 0, pixelSize)) return true;
+    const style = getComputedStyleOf(liveImage);
+    return !!style && isWithin(parseFloat(style.width), parseFloat(style.height), pixelSize);
+  }
+  function create6(settings) {
+    const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS6.labelAttributeNames;
+    const pixelSize = settings.pixelSize ?? DEFAULT_SETTINGS6.pixelSize;
+    return (liveElement, virtualElement) => {
       if (readProperty(virtualElement, "namespaceURI") !== HTML_NAMESPACE2) return;
       if (getTagName(virtualElement).toUpperCase() !== IMAGE_TAG_NAME) return;
-      if (hasSource(virtualElement)) return;
+      if (hasSource(virtualElement) && !isPixel(virtualElement, liveElement, pixelSize)) return;
       if (labelAttributeNames.some((attributeName) => hasValue(virtualElement, attributeName))) return;
       return null;
     };
   }
-  var emptyImage_default = configurable(create4);
+  var emptyImage_default = configurable(create6);
 
   // src/filters/emptyNode.ts
   var HTML_NAMESPACE3 = "http://www.w3.org/1999/xhtml";
@@ -471,7 +589,7 @@
   var EMPTY = 0;
   var WHITESPACE = 1;
   var CONTENT = 2;
-  var DEFAULT_SETTINGS5 = Object.freeze({
+  var DEFAULT_SETTINGS7 = Object.freeze({
     preservedTagNames: Object.freeze([
       // Void
       "AREA",
@@ -537,8 +655,8 @@
     }
     return content;
   }
-  function create5(settings) {
-    const preservedTagNames = (settings.preservedTagNames ?? DEFAULT_SETTINGS5.preservedTagNames).map((tagName) => tagName.toUpperCase());
+  function create7(settings) {
+    const preservedTagNames = (settings.preservedTagNames ?? DEFAULT_SETTINGS7.preservedTagNames).map((tagName) => tagName.toUpperCase());
     return (liveElement, virtualElement) => {
       removeEmptyTexts(virtualElement);
       removeEmptyTexts(getVirtualShadowRoot(virtualElement));
@@ -550,11 +668,11 @@
       return INLINE_DISPLAY_PATTERN.test(display) ? callMethod(getOwnerDocument(virtualElement), "createTextNode", SPACE) : null;
     };
   }
-  var emptyNode_default = configurable(create5);
+  var emptyNode_default = configurable(create7);
 
   // src/filters/implicitRole.ts
   var ROLE_ATTRIBUTE_NAME = "role";
-  var TOKEN_SEPARATOR_PATTERN2 = /[ \t\n\f\r]+/;
+  var TOKEN_SEPARATOR_PATTERN3 = /[ \t\n\f\r]+/;
   var HTML_NAMESPACE4 = "http://www.w3.org/1999/xhtml";
   var SECTIONING_SELECTOR = [
     "article",
@@ -664,7 +782,7 @@
     TR: "row",
     UL: "list"
   };
-  var DEFAULT_SETTINGS6 = Object.freeze({});
+  var DEFAULT_SETTINGS8 = Object.freeze({});
   function getAttribute(element, attributeName) {
     return callMethod(element, "getAttribute", attributeName);
   }
@@ -725,61 +843,17 @@
         return TAG_ROLES[tagName] ? [TAG_ROLES[tagName]] : [];
     }
   }
-  function create6(_settings) {
+  function create8(_settings) {
     return (liveElement, virtualElement) => {
       const role = getAttribute(virtualElement, ROLE_ATTRIBUTE_NAME);
       if (role === null) return;
       if (readProperty(virtualElement, "namespaceURI") !== HTML_NAMESPACE4) return;
-      const firstRole = role.trim().toLowerCase().split(TOKEN_SEPARATOR_PATTERN2)[0];
+      const firstRole = role.trim().toLowerCase().split(TOKEN_SEPARATOR_PATTERN3)[0];
       if (!firstRole || !getImplicitRoles(liveElement).includes(firstRole)) return;
       callMethod(virtualElement, "removeAttribute", ROLE_ATTRIBUTE_NAME);
     };
   }
-  var implicitRole_default = configurable(create6);
-
-  // src/filters/nonContent.ts
-  var SCRIPT_TAG_NAME = "SCRIPT";
-  var LINK_TAG_NAME = "LINK";
-  var TYPE_ATTRIBUTE_NAME = "type";
-  var REL_ATTRIBUTE_NAME = "rel";
-  var TOKEN_SEPARATOR_PATTERN3 = /[ \t\n\f\r]+/;
-  var DEFAULT_SETTINGS7 = Object.freeze({
-    tagNames: Object.freeze(["NOSCRIPT", "SCRIPT", "STYLE", "TEMPLATE"]),
-    preservedScriptTypes: Object.freeze(["application/ld+json"]),
-    resourceLinkRelations: Object.freeze([
-      "apple-touch-icon",
-      "dns-prefetch",
-      "icon",
-      "manifest",
-      "mask-icon",
-      "modulepreload",
-      "preconnect",
-      "prefetch",
-      "preload",
-      "shortcut",
-      "stylesheet"
-    ])
-  });
-  function getAttributeTokens(element, attributeName) {
-    return (callMethod(element, "getAttribute", attributeName) ?? "").toLowerCase().split(TOKEN_SEPARATOR_PATTERN3).filter(Boolean);
-  }
-  function create7(settings) {
-    const tagNames = (settings.tagNames ?? DEFAULT_SETTINGS7.tagNames).map((tagName) => tagName.toUpperCase());
-    const preservedScriptTypes = (settings.preservedScriptTypes ?? DEFAULT_SETTINGS7.preservedScriptTypes).map((type) => type.toLowerCase());
-    const resourceLinkRelations = (settings.resourceLinkRelations ?? DEFAULT_SETTINGS7.resourceLinkRelations).map((relation) => relation.toLowerCase());
-    return (_liveElement, virtualElement) => {
-      const tagName = getTagName(virtualElement).toUpperCase();
-      if (tagName === LINK_TAG_NAME) {
-        const relations = getAttributeTokens(virtualElement, REL_ATTRIBUTE_NAME);
-        if (relations.length && relations.every((relation) => resourceLinkRelations.includes(relation))) return null;
-        return;
-      }
-      if (!tagNames.includes(tagName)) return;
-      if (tagName === SCRIPT_TAG_NAME && preservedScriptTypes.includes(getAttributeTokens(virtualElement, TYPE_ATTRIBUTE_NAME).join(" "))) return;
-      return null;
-    };
-  }
-  var nonContent_default = configurable(create7);
+  var implicitRole_default = configurable(create8);
 
   // src/filters/redundantAria.ts
   var HTML_NAMESPACE5 = "http://www.w3.org/1999/xhtml";
@@ -810,7 +884,7 @@
   var TRUE_VALUE = "true";
   var MIXED_VALUE = "mixed";
   var CHECKABLE_INPUT_TYPES = ["checkbox", "radio"];
-  var DEFAULT_SETTINGS8 = Object.freeze({});
+  var DEFAULT_SETTINGS9 = Object.freeze({});
   function getAttribute2(element, attributeName) {
     return callMethod(element, "getAttribute", attributeName);
   }
@@ -874,7 +948,7 @@
     if (!text) return [];
     return ["aria-label", "title"].filter((attributeName) => normalize(getAttribute2(element, attributeName)) === text);
   }
-  function create8(_settings) {
+  function create9(_settings) {
     return (_liveElement, virtualElement) => {
       const attributeNames = /* @__PURE__ */ new Set([
         ...getRedundantAttributeNames(virtualElement),
@@ -885,7 +959,7 @@
       }
     };
   }
-  var redundantAria_default = configurable(create8);
+  var redundantAria_default = configurable(create9);
 
   // src/filters/whitespace.ts
   var RAW_TEXT_TAG_NAMES = ["SCRIPT", "STYLE"];
@@ -895,12 +969,15 @@
   var LEADING_SPACE_PATTERN = /^ /;
   var INLINE = "inline";
   var NONE = "none";
+  var LINE_EDGE = "line-edge";
   var IN_BETWEEN = "in-between";
   var NONE_DISPLAY = "none";
-  var INLINE_DISPLAYS = ["inline", "contents"];
+  var CONTENTS_DISPLAY = "contents";
+  var INLINE_DISPLAY_PREFIX = "inline";
+  var INLINE_DISPLAYS = ["inline", CONTENTS_DISPLAY];
+  var LINE_BREAK_TAG_NAMES = ["BR"];
   var REPLACED_TAG_NAMES = [
     "AUDIO",
-    "BR",
     "CANVAS",
     "EMBED",
     "IFRAME",
@@ -914,6 +991,7 @@
     "VIDEO",
     "WBR"
   ];
+  var TRAILING_SPACE_PATTERN = / $/;
   var COLLAPSE = "collapse";
   var PRESERVE_BREAKS = "preserve-breaks";
   var LEGACY_COLLAPSE_KEYWORDS = {
@@ -929,13 +1007,27 @@
   function collapseText(text, collapse) {
     return collapse === PRESERVE_BREAKS ? text.replace(SPACE_PATTERN, " ").replace(SPACES_AROUND_BREAK_PATTERN, "\n") : text.replace(WHITESPACE_PATTERN3, " ");
   }
+  function isBlockContainer(style) {
+    return !INLINE_DISPLAYS.includes(style.display) && style.display !== NONE_DISPLAY;
+  }
   function getFlow(element, collapse) {
     const liveElement = getLiveCounterpart(element);
     const style = liveElement && getComputedStyleOf(liveElement);
     if (!style) return IN_BETWEEN;
     if (style.display === NONE_DISPLAY) return NONE;
-    if (!INLINE_DISPLAYS.includes(style.display) || REPLACED_TAG_NAMES.includes(getTagName(element).toUpperCase()) || getCollapse(style) !== collapse) return IN_BETWEEN;
+    const tagName = getTagName(element).toUpperCase();
+    if (LINE_BREAK_TAG_NAMES.includes(tagName)) return LINE_EDGE;
+    if (!style.display.startsWith(INLINE_DISPLAY_PREFIX) && style.display !== CONTENTS_DISPLAY) return LINE_EDGE;
+    if (!INLINE_DISPLAYS.includes(style.display) || REPLACED_TAG_NAMES.includes(tagName) || getCollapse(style) !== collapse) return IN_BETWEEN;
     return INLINE;
+  }
+  function endLine(run) {
+    const text = run.lastText?.nodeValue ?? "";
+    if (run.lastText && TRAILING_SPACE_PATTERN.test(text)) {
+      run.lastText.nodeValue = text.replace(TRAILING_SPACE_PATTERN, "");
+    }
+    run.lastText = null;
+    run.isAfterSpace = true;
   }
   function collapseRun(parent, collapse, run) {
     for (const child of readProperty(parent, "childNodes")) {
@@ -944,8 +1036,11 @@
         const flow = getFlow(child, collapse);
         if (flow === INLINE) {
           collapseRun(child, collapse, run);
+        } else if (flow === LINE_EDGE) {
+          endLine(run);
         } else if (flow === IN_BETWEEN) {
           run.isAfterSpace = false;
+          run.lastText = null;
         }
         continue;
       }
@@ -956,6 +1051,7 @@
       }
       if (text) {
         run.isAfterSpace = text.endsWith(" ");
+        run.lastText = child;
       }
       if (text !== child.nodeValue) {
         child.nodeValue = text;
@@ -968,8 +1064,12 @@
     if (!style) return;
     const collapse = getCollapse(style);
     if (collapse !== COLLAPSE && collapse !== PRESERVE_BREAKS) return;
+    const isBlock = isBlockContainer(style);
     for (const root of [virtualElement, getVirtualShadowRoot(virtualElement)]) {
-      root && collapseRun(root, collapse, { isAfterSpace: false });
+      if (!root) continue;
+      const run = { isAfterSpace: isBlock, lastText: null };
+      collapseRun(root, collapse, run);
+      isBlock && endLine(run);
     }
   }
 
@@ -1146,7 +1246,7 @@
     '[contenteditable]:not([contenteditable="false"])',
     "[role]"
   ].join(", ");
-  var DEFAULT_SETTINGS9 = Object.freeze({
+  var DEFAULT_SETTINGS10 = Object.freeze({
     role: "button",
     eventTypes: Object.freeze([
       "click",
@@ -1194,9 +1294,9 @@
     }
     return false;
   }
-  function create9(settings) {
-    const role = settings.role ?? DEFAULT_SETTINGS9.role;
-    const eventTypes = settings.eventTypes ?? DEFAULT_SETTINGS9.eventTypes;
+  function create10(settings) {
+    const role = settings.role ?? DEFAULT_SETTINGS10.role;
+    const eventTypes = settings.eventTypes ?? DEFAULT_SETTINGS10.eventTypes;
     return (liveElement, virtualElement) => {
       if (!isClickable(liveElement, eventTypes)) return;
       const parent = getParent2(liveElement);
@@ -1205,7 +1305,7 @@
       callMethod(virtualElement, "setAttribute", ROLE_ATTRIBUTE_NAME2, role);
     };
   }
-  var clickSignal_default = configurable(create9);
+  var clickSignal_default = configurable(create10);
 
   // src/normalizers/formState.ts
   var INPUT_TAG_NAME = "INPUT";
@@ -1222,7 +1322,7 @@
   var MIXED_VALUE2 = "mixed";
   var TRUE_VALUE2 = "true";
   var USER_INVALID_SELECTOR = ":user-invalid";
-  var DEFAULT_SETTINGS10 = Object.freeze({
+  var DEFAULT_SETTINGS11 = Object.freeze({
     excludedInputTypes: Object.freeze([
       "password",
       "file"
@@ -1274,8 +1374,8 @@
       toggleAttribute(virtualElement, SELECTED_ATTRIBUTE_NAME, isSelected);
     }
   }
-  function create10(settings) {
-    const excludedInputTypes = settings.excludedInputTypes ?? DEFAULT_SETTINGS10.excludedInputTypes;
+  function create11(settings) {
+    const excludedInputTypes = settings.excludedInputTypes ?? DEFAULT_SETTINGS11.excludedInputTypes;
     return (liveElement, virtualElement) => {
       if (hasTagName(virtualElement, [INPUT_TAG_NAME])) {
         normalizeInput(liveElement, virtualElement, excludedInputTypes);
@@ -1289,7 +1389,7 @@
       }
     };
   }
-  var formState_default = configurable(create10);
+  var formState_default = configurable(create11);
 
   // src/normalizers/generatedText.ts
   var RAW_TEXT_TAG_NAMES2 = ["SCRIPT", "STYLE"];
@@ -1297,7 +1397,7 @@
     ["::before", "prepend"],
     ["::after", "append"]
   ];
-  var DEFAULT_SETTINGS11 = Object.freeze({
+  var DEFAULT_SETTINGS12 = Object.freeze({
     altText: true
   });
   function getText2(content, altText) {
@@ -1305,8 +1405,8 @@
     if (!content.isComplete) return "";
     return content.text.replace(ICON_GLYPH_PATTERN, "");
   }
-  function create11(settings) {
-    const altText = settings.altText ?? DEFAULT_SETTINGS11.altText;
+  function create12(settings) {
+    const altText = settings.altText ?? DEFAULT_SETTINGS12.altText;
     return (liveElement, virtualElement) => {
       if (hasTagName(virtualElement, [...RAW_TEXT_TAG_NAMES2, ...VOID_TAG_NAMES])) return;
       for (const [pseudoElement, insertion] of PSEUDO_ELEMENT_INSERTIONS) {
@@ -1316,12 +1416,12 @@
       }
     };
   }
-  var generatedText_default = configurable(create11);
+  var generatedText_default = configurable(create12);
 
   // src/normalizers/iconClass.ts
   var SVG_TAG_NAME = "SVG";
   var ICON_CLASS_DELIMITER = "-";
-  var DEFAULT_SETTINGS12 = Object.freeze({
+  var DEFAULT_SETTINGS13 = Object.freeze({
     iconClassPrefixes: Object.freeze([]),
     iconGlyphs: true,
     labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES
@@ -1340,10 +1440,10 @@
       return !!text && !text.replace(ICON_GLYPH_PATTERN, "").trim();
     });
   }
-  function create12(settings) {
-    const iconClassPrefixes = settings.iconClassPrefixes ?? DEFAULT_SETTINGS12.iconClassPrefixes;
-    const iconGlyphs = settings.iconGlyphs ?? DEFAULT_SETTINGS12.iconGlyphs;
-    const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS12.labelAttributeNames;
+  function create13(settings) {
+    const iconClassPrefixes = settings.iconClassPrefixes ?? DEFAULT_SETTINGS13.iconClassPrefixes;
+    const iconGlyphs = settings.iconGlyphs ?? DEFAULT_SETTINGS13.iconGlyphs;
+    const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS13.labelAttributeNames;
     return (liveElement, virtualElement) => {
       if (hasTagName(virtualElement, [SVG_TAG_NAME, ...VOID_TAG_NAMES])) return;
       if (readProperty(virtualElement, "childElementCount")) return;
@@ -1354,12 +1454,12 @@
       callMethod(virtualElement, "prepend", createImage(virtualElement, alt));
     };
   }
-  var iconClass_default = configurable(create12);
+  var iconClass_default = configurable(create13);
 
   // src/normalizers/imageSource.ts
   var SOURCE_ATTRIBUTE_NAME = "src";
-  var DEFAULT_SETTINGS13 = Object.freeze({});
-  function create13(_settings) {
+  var DEFAULT_SETTINGS14 = Object.freeze({});
+  function create14(_settings) {
     return (liveElement, virtualElement) => {
       if (!hasTagName(virtualElement, [IMAGE_TAG_NAME2])) return;
       const currentSource = readProperty(liveElement, "currentSrc") ?? "";
@@ -1367,12 +1467,12 @@
       callMethod(virtualElement, "setAttribute", SOURCE_ATTRIBUTE_NAME, currentSource);
     };
   }
-  var imageSource_default = configurable(create13);
+  var imageSource_default = configurable(create14);
 
   // src/normalizers/svg.ts
   var SVG_TAG_NAME2 = "SVG";
   var SVG_LABEL_TAG_NAMES = ["title", "desc"];
-  var DEFAULT_SETTINGS14 = Object.freeze({
+  var DEFAULT_SETTINGS15 = Object.freeze({
     labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES
   });
   function getLabelElementText(svgElement) {
@@ -1383,23 +1483,23 @@
     }
     return "";
   }
-  function create14(settings) {
-    const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS14.labelAttributeNames;
+  function create15(settings) {
+    const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS15.labelAttributeNames;
     return (liveElement, virtualElement) => {
       if (!hasTagName(virtualElement, [SVG_TAG_NAME2])) return;
       const label = getLabelElementText(virtualElement) || (getLabel(liveElement, labelAttributeNames) ?? "");
       return createImage(virtualElement, label);
     };
   }
-  var svg_default = configurable(create14);
+  var svg_default = configurable(create15);
 
   // src/normalizers/textLabelAttribute.ts
   var RAW_TEXT_TAG_NAMES3 = ["SCRIPT", "STYLE"];
-  var DEFAULT_SETTINGS15 = Object.freeze({
+  var DEFAULT_SETTINGS16 = Object.freeze({
     labelAttributeNames: DEFAULT_LABEL_ATTRIBUTE_NAMES
   });
-  function create15(settings) {
-    const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS15.labelAttributeNames;
+  function create16(settings) {
+    const labelAttributeNames = settings.labelAttributeNames ?? DEFAULT_SETTINGS16.labelAttributeNames;
     return (liveElement, virtualElement) => {
       if (hasTagName(virtualElement, RAW_TEXT_TAG_NAMES3)) return;
       const label = getLabel(liveElement, labelAttributeNames);
@@ -1416,7 +1516,7 @@
       }
     };
   }
-  var textLabelAttribute_default = configurable(create15);
+  var textLabelAttribute_default = configurable(create16);
 
   // src/normalizers/url.ts
   var URL_ATTRIBUTE_NAMES = ["action", "cite", "formaction", "href", "poster", "src", "xlink:href"];
@@ -1429,7 +1529,7 @@
   var SRCSET_URL_PATTERN = /(^|,)(\s*)([^\s,][^\s]*?)(?=,|\s|$)/g;
   var WHITESPACE_PATTERN4 = /(\s+)/;
   var AMBIGUOUS_PATH_PATTERN = /^(?:[^/?#]*:|\/\/)/;
-  var DEFAULT_SETTINGS16 = Object.freeze({});
+  var DEFAULT_SETTINGS17 = Object.freeze({});
   function getDirectory(pathname) {
     return pathname.slice(0, pathname.lastIndexOf("/") + 1);
   }
@@ -1451,7 +1551,7 @@
   function relativizePing(value, base) {
     return value.split(WHITESPACE_PATTERN4).map((part) => part.trim() ? relativize(part, base) : part).join("");
   }
-  function create16(_settings) {
+  function create17(_settings) {
     return (liveElement, virtualElement) => {
       const baseUri = readProperty(liveElement, "baseURI") ?? null;
       if (!baseUri || !URL.canParse(baseUri)) return;
@@ -1472,22 +1572,22 @@
       }
     };
   }
-  var url_default = configurable(create16);
+  var url_default = configurable(create17);
 
   // src/normalizers/wrapper.ts
   var HTML_NAMESPACE6 = "http://www.w3.org/1999/xhtml";
   var COMMENT_NODE2 = 8;
   var WHITESPACE_PATTERN5 = /^[ \t\n\f\r]*$/;
-  var CONTENTS_DISPLAY = "contents";
-  var INLINE_DISPLAY_PREFIX = "inline";
+  var CONTENTS_DISPLAY2 = "contents";
+  var INLINE_DISPLAY_PREFIX2 = "inline";
   var BLOCK_DISPLAY_PATTERN = /^(block|flex|flow-root|grid|list-item|table)\b/;
   var INLINE2 = "inline";
   var BLOCK = "block";
-  var DEFAULT_SETTINGS17 = Object.freeze({
+  var DEFAULT_SETTINGS18 = Object.freeze({
     tagNames: Object.freeze(["DIV", "SPAN"])
   });
   function getOuterDisplay(display) {
-    if (display.startsWith(INLINE_DISPLAY_PREFIX)) return INLINE2;
+    if (display.startsWith(INLINE_DISPLAY_PREFIX2)) return INLINE2;
     if (BLOCK_DISPLAY_PATTERN.test(display)) return BLOCK;
     return display;
   }
@@ -1510,8 +1610,8 @@
     }
     return { child, hasWhitespace };
   }
-  function create17(settings) {
-    const tagNames = (settings.tagNames ?? DEFAULT_SETTINGS17.tagNames).map((tagName) => tagName.toUpperCase());
+  function create18(settings) {
+    const tagNames = (settings.tagNames ?? DEFAULT_SETTINGS18.tagNames).map((tagName) => tagName.toUpperCase());
     return (liveElement, virtualElement) => {
       if (readProperty(virtualElement, "namespaceURI") !== HTML_NAMESPACE6) return;
       if (!tagNames.includes(getTagName(virtualElement).toUpperCase())) return;
@@ -1523,14 +1623,14 @@
       const display = getComputedStyleOf(liveElement)?.display;
       const childDisplay = getComputedStyleOf(liveChild)?.display;
       if (display === void 0 || childDisplay === void 0) return;
-      const isContents = display === CONTENTS_DISPLAY;
+      const isContents = display === CONTENTS_DISPLAY2;
       const outerDisplay = getOuterDisplay(display);
       if (!isContents && outerDisplay !== getOuterDisplay(childDisplay)) return;
       if (hasWhitespace && (isContents || outerDisplay === INLINE2)) return;
       return child;
     };
   }
-  var wrapper_default = configurable(create17);
+  var wrapper_default = configurable(create18);
 
   // src/transform.ts
   var FRAME_TAG_NAMES = ["iframe", "frame"];

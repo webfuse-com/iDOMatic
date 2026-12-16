@@ -43,6 +43,9 @@
     <div class="aborted">Aborted</div>
     <div class="aborted-before">Of a signal aborted before</div>
     <div class="one-phase-removed">Removed of one phase of two</div>
+    <div class="once-fired">Once, fired</div>
+    <div class="once-unfired">Once, not fired yet</div>
+    <div class="once-removed-readded">Once, removed, added anew, fired</div>
     <ul class="delegating-to-plain">
         <li>Item</li>
     </ul>
@@ -80,6 +83,17 @@
     query(".one-phase-removed").addEventListener("click", handler, true);
     query(".one-phase-removed").addEventListener("click", handler);
     query(".one-phase-removed").removeEventListener("click", handler, { capture: false });
+
+    const onceHandler = () => {};
+
+    query(".once-fired").addEventListener("click", onceHandler, { once: true });
+    query(".once-fired").dispatchEvent(new MouseEvent("click"));
+    query(".once-unfired").addEventListener("click", onceHandler, { once: true });
+    // The marker of the removed one not to unrecord the one added anew: still recorded once fired
+    query(".once-removed-readded").addEventListener("click", onceHandler, { once: true });
+    query(".once-removed-readded").removeEventListener("click", onceHandler);
+    query(".once-removed-readded").addEventListener("click", onceHandler);
+    query(".once-removed-readded").dispatchEvent(new MouseEvent("click"));
 
     // Delegation to the root: neither given a role, nor keeping descendants from one
     document.body.addEventListener("click", () => {});
