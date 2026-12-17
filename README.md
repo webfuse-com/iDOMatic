@@ -56,6 +56,12 @@
 </section>
 ```
 
+<a href="https://webfuse-com.github.io/iDOMatic" target="_blank">
+  <img src="./.github/demo.png" alt="Try the Demo">
+</a>
+
+##
+
 ### Integration
 
 #### Module
@@ -63,6 +69,11 @@
 ``` console
 npm install webfuse-com/idomatic
 ```
+
+> Install [jsdom](https://github.com/jsdom/jsdom) to use the library with Node.js:
+> ``` console
+> npm install jsdom
+> ```
 
 ``` js
 import * as iDOMatic from "@webfuse-com/idomatic";
@@ -76,9 +87,7 @@ import * as iDOMatic from "@webfuse-com/idomatic";
 
 > The browser bundle exposes the API via the global `window.idomatic`.
 
-### Shadow DOM
-
-Open shadow roots are transformed and kept in the virtual DOM (serialisable). Closed shadow roots are transformed if attached after `exposeClosedShadowRoots()`; event listeners are read if added after `exposeEventListeners()`. Call both ahead of page scripts.
+##
 
 ### Usage
 
@@ -107,7 +116,11 @@ type Options = {
 
 > Callbacks run per element, children first, in the order given: each sees the outcome of those before it. Elements a callback creates (e.g., an image for an SVG) are visited by the callbacks after it.
 
-### Callbacks
+> Callbacks run with their defaults, or with custom settings via `.withSettings()` (e.g., `filters.element.withSettings({ selectors: [ ".ad" ] })`). Normalizers go first, filters after: see the recommended order in the documentation.
+
+> Open shadow roots are transformed and kept in the virtual DOM (serialisable). Closed shadow roots are transformed if attached after `exposeClosedShadowRoots()`; event listeners are read if added after `exposeEventListeners()`. Call both ahead of page scripts.
+
+> Read the full [API Documentation](./DOCS.md).
 
 #### Normalizers
 
@@ -143,9 +156,7 @@ Remove what is redundant or irrelevant.
 | `redundantAria` | ARIA stating what is stated already |
 | `whitespace` | Whitespace not rendered |
 
-> Callbacks run with their defaults, or with custom settings via `.withSettings()` (e.g., `filters.element.withSettings({ selectors: [ ".ad" ] })`). Normalizers go first, filters after: see the recommended order in the documentation.
-
-> Read the full [API Documentation](./DOCS.md).
+##
 
 ### Experiments
 

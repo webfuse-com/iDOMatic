@@ -293,6 +293,13 @@ hr {
     background-color: var(--color-bg-dim);
 }
 
+iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background-color: var(--color-bg-light);
+}
+
 .no-select {
     pointer-events: none;
     user-select: none;
@@ -302,6 +309,10 @@ hr {
     display: flex;
     align-items: center;
     gap: var(--space-m);
+}
+
+.flex--wrap {
+    flex-wrap: wrap;
 }
 
 .flex--between {
@@ -318,6 +329,16 @@ hr {
 
 .flex-space {
     flex: 1 0 0;
+}
+
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-s);
+}
+
+.stack--xs {
+    gap: var(--space-xs);
 }
 
 .text-s {
@@ -455,10 +476,6 @@ hr {
     overflow: auto;
 }
 
-.card-wrapper {
-    width: fit-content;
-}
-
 .copy-button, .clear-button {
     position: absolute;
     margin: var(--space-s);
@@ -587,10 +604,23 @@ hr {
     pointer-events: none;
 }
 
+.callbacks-card {
+    max-height: 45%;
+}
+
 .callbacks {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: flex-start;
-    gap: var(--space-m);
+    gap: var(--space-m) var(--space-l);
+}
+
+.callbacks > div {
+    flex: 1 1 19rem;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    min-width: 0;
 }
 
 .callbacks-list {
@@ -677,6 +707,10 @@ hr {
         height: 100%;
     }
 
+    iframe {
+        min-height: 40vh;
+    }
+
     form {
         flex-direction: column;
         gap: var(--space-s);
@@ -736,16 +770,5 @@ hr {
 
     .hide-l {
         display: block !important;
-    }
-}
-@media (max-width: 920px) {
-    .callbacks-selection {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .callbacks-selection .button {
-        align-self: stretch;
-        justify-content: center;
     }
 }

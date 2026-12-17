@@ -124,9 +124,12 @@
 		"normalizers.wrapper",
 		"filters.whitespace"
 	];
+	// Common icon font class prefixes (e.g., fa-star, bi-star, mdi-star)
+	const ICON_CLASS_PREFIXES = [ "fa", "bi", "glyphicon", "icon", "la", "mdi", "ri", "ti" ];
 	const MIN_PANEL_WIDTH_FRACTION = 0.2;
 	// Styles apply, so callbacks can read computed styles; scripts do not run
 	const SOURCE_FRAME_CONTENT_SECURITY_POLICY = "default-src 'none'; img-src * data: blob:; style-src * 'unsafe-inline'; font-src * data:";
+	const OUTPUT_FRAME_CONTENT_SECURITY_POLICY = "default-src 'none'; img-src * data: blob:";
 	const DEMO_ATTRIBUTE_NAME = "data-idomatic-demo";
 	const DOCTYPE_PATTERN = /^\s*<!doctype[^>]*>/i;
 	const DOCUMENT_PATTERN = /^\s*(<!doctype\b|<html\b)/i;
@@ -137,7 +140,14 @@
 
 	const textareaHTMLInput = document.querySelector("textarea[name='html-input']");
 	const textareaHTMLOutput = document.querySelector("textarea[name='html-output']");
+	const textareaA11yTreeOutput = document.querySelector("textarea[name='a11y-tree-output']");
+	const outputTextareas = [
+		textareaHTMLOutput,
+		textareaA11yTreeOutput
+	];
+	const outputTabs = textareaHTMLOutput.closest(".tabs");
 	const sourceFrame = document.querySelector("[data-frame='source']");
+	const outputFrame = document.querySelector("[data-frame='output']");
 	const panelContainer = document.querySelector("main");
 	const panels = [ ...document.querySelectorAll(".panel") ];
 	const resizers = [ ...document.querySelectorAll(".resizer") ];
@@ -156,9 +166,6 @@
 		[ ...document.querySelectorAll("form[name='idiomization-params'] input[data-callback]") ]
 			.map(input => [ input.dataset.callback, input ])
 	);
-	const settingInputs = {
-		iconClassPrefixes: document.querySelector("input[name='setting-icon-class-prefixes']")
-	};
 
 	const state = {
 		sourceHTML: null,
@@ -184,12 +191,6 @@
 		return DOCUMENT_PATTERN.test(htmlInput);
 	}
 
-	function getIconClassPrefixes() {
-		return settingInputs.iconClassPrefixes.value
-			.split(/[\s,]+/)
-			.filter(Boolean);
-	}
-
 	function getActiveCallbackPaths() {
 		return PIPELINE
 			.filter(path => callbackInputs[path]?.checked);
@@ -198,7 +199,7 @@
 	function getCallbackSettings(path) {
 		switch(path) {
 			case "normalizers.iconClass":
-				return { iconClassPrefixes: getIconClassPrefixes() };
+				return { iconClassPrefixes: ICON_CLASS_PREFIXES };
 		}
 
 		return null;
@@ -217,8 +218,8 @@
 			});
 	}
 
-	function createFrameDocument(html) {
-		const meta = `<meta http-equiv="Content-Security-Policy" content="${SOURCE_FRAME_CONTENT_SECURITY_POLICY}" ${DEMO_ATTRIBUTE_NAME}="csp">`;
+	function createFrameDocument(html, contentSecurityPolicy) {
+		const meta = `<meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy}" ${DEMO_ATTRIBUTE_NAME}="csp">`;
 		// After a doctype: before it, the document would render in quirks mode
 		const doctype = html.match(DOCTYPE_PATTERN)?.[0] ?? "";
 
@@ -234,7 +235,7 @@
 				once: true
 			});
 
-			sourceFrame.srcdoc = createFrameDocument(htmlInput);
+			sourceFrame.srcdoc = createFrameDocument(htmlInput, SOURCE_FRAME_CONTENT_SECURITY_POLICY);
 		});
 
 		return state.sourceLoad;
@@ -263,6 +264,37 @@
 				: result.innerHTML;
 	}
 
+	function getAccessibilityTreeRepresentation(dom) {
+		const tree = new AccessibilityTree(dom)
+			.build()
+			.toString({
+				collapseEmptyProperties: true
+			});
+
+		const removeSource = ({
+			source,
+			children,
+			...node
+		}) => {
+			return {
+				...node,
+				...(children ? { children: children.map(removeSource) } : {})
+			};
+		};
+
+		return jsyaml.dump(removeSource(JSON.parse(tree)), {
+			lineWidth: -1
+		});
+	}
+
+	function parseOutput(htmlInput, htmlOutput) {
+		const dom = new DOMParser().parseFromString(htmlOutput, "text/html");
+
+		return isDocumentInput(htmlInput)
+			? dom
+			: dom.body;
+	}
+
 	function updateMeta(meta) {
 		for(const [key, value] of Object.entries(meta)) {
 			const span = metaElements[key];
@@ -274,9 +306,11 @@
 	}
 
 	function updateSizeMeta() {
-		if(!state.originalSize) return;
+		const textarea = outputTabs.querySelector(".tabs-body > .active textarea");
 
-		const size = textareaHTMLOutput.value.length;
+		if(!textarea || !state.originalSize) return;
+
+		const size = textarea.value.length;
 
 		updateMeta({
 			tokenEstimate: formatNumber(Math.round(size / 4)),
@@ -301,8 +335,11 @@
 		try {
 			htmlOutput = idiomizeSource(htmlInput);
 		} catch(err) {
-			textareaHTMLOutput.value = err;
-			textareaHTMLOutput.classList.add("error");
+			outputTextareas.forEach(textarea => {
+				textarea.value = err;
+
+				textarea.classList.add("error");
+			});
 
 			console.error(err);
 
@@ -310,8 +347,13 @@
 		}
 		const duration = performance.now() - start;
 
-		textareaHTMLOutput.classList.remove("error");
+		outputTextareas.forEach(textarea => {
+			textarea.classList.remove("error");
+		});
+
 		textareaHTMLOutput.value = htmlOutput;
+		textareaA11yTreeOutput.value = getAccessibilityTreeRepresentation(parseOutput(htmlInput, htmlOutput));
+		outputFrame.srcdoc = createFrameDocument(htmlOutput, OUTPUT_FRAME_CONTENT_SECURITY_POLICY);
 
 		state.originalSize = htmlInput.length;
 
@@ -349,6 +391,13 @@
 				});
 
 				activateTab(0);
+			});
+	}
+
+	function setupSizeMeta() {
+		outputTabs.querySelectorAll(".tabs-header > button")
+			.forEach(button => {
+				button.addEventListener("click", updateSizeMeta);
 			});
 	}
 
@@ -402,11 +451,6 @@
 				input.addEventListener("change", updateState);
 			});
 
-		Object.values(settingInputs)
-			.forEach(input => {
-				input.addEventListener("input", updateState);
-			});
-
 		textareaHTMLInput.addEventListener("input", updateState);
 	}
 
@@ -417,10 +461,7 @@
 					.addEventListener("click", () => {
 						const checked = !!parseInt(button.dataset.callbacks);
 
-						// Per tab: the callbacks of the button's own section
-						button
-							.closest(".callbacks")
-							.querySelectorAll("input[data-callback]")
+						Object.values(callbackInputs)
 							.forEach(input => {
 								input.checked = checked;
 							});
@@ -595,6 +636,7 @@
 
 
 	setupTabs();
+	setupSizeMeta();
 	setupCopyButtons();
 	setupClearButtons();
 	setupCloseButtons();
