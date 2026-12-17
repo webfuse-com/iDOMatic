@@ -128,16 +128,16 @@ Recover meaning the markup does not state.
 
 | Normalizer | |
 | :- | :- |
-| `clickSignal` | Role of elements only a cursor or listener shows to be clickable |
-| `dataURL` | Data URLs shortened to their media type |
-| `formState` | Current form state as attributes |
-| `generatedText` | `::before` and `::after` text as content |
-| `iconClass` | Image of icon font elements |
-| `imageSource` | Image source shown as `src` |
-| `svg` | SVGs as images |
-| `textLabelAttribute` | Labels as content |
-| `url` | Same-server URLs as relative |
-| `wrapper` | Generic wrappers replaced by their only child |
+| `clickSignal` | Gives `role="button"` to elements that only a pointer cursor or a click listener shows to be clickable, as that cue is lost in serialisation: `<div role="button">Details</div>`. |
+| `dataURL` | Shortens data URLs to their media type, as the encoded bytes mean nothing to an LLM but inflate the snapshot: `src="data:image/png;base64,…"`. |
+| `formState` | Writes the current form state (values, checked and selected states, indeterminate and user-invalid fields) as attributes, as the markup only holds the defaults: `<option selected>`, `aria-checked="mixed"`, `aria-invalid="true"`. |
+| `generatedText` | Inserts rendered `::before` and `::after` text as content (alt text preferred, icon glyphs stripped), as text from CSS does not appear in the markup: `<h2>Funghi (new)</h2>`. |
+| `iconClass` | Adds an image to icon font elements, labelled by the icon name of the class or by their label, as the glyph only exists in the font: `<i class="fa fa-star"><img alt="star"></i>`. |
+| `imageSource` | Writes the image source actually shown (e.g., chosen from `srcset`) to `src`, as the choice is only made at runtime: `<img src="funghi-1x.jpg">`. |
+| `svg` | Replaces SVGs by images labelled by their `title` and `desc` text or by their label, as vector markup is verbose and says nothing as text: `<img alt="Margherita">`. |
+| `textLabelAttribute` | Promotes a label (`aria-labelledby`, `aria-label`, `title`) to the text of elements without text, or to `alt` of images, so the name shows where content is read: `<button>Add to order</button>`. |
+| `url` | Rewrites absolute URLs of the same server as relative URLs, as the origin repeats on every link: `href="menu.html"`. |
+| `wrapper` | Replaces `div` and `span` wrappers without attributes by their only child where rendering stays the same, as they add depth but no meaning: `<div><div><h1>…</h1></div></div>` → `<h1>…</h1>`. |
 
 #### Filters
 
@@ -145,16 +145,16 @@ Remove what is redundant or irrelevant.
 
 | Filter | |
 | :- | :- |
-| `attribute` | Browser instructions, event handlers, framework attributes |
-| `comment` | Comments |
-| `defaultAttribute` | Attributes of their default value |
-| `element` | Scripts, styles, templates, resource links |
-| `emptyAttribute` | Empty attributes of no meaning when empty |
-| `emptyImage` | Images of no source nor label; tracking pixels |
-| `emptyNode` | Empty elements and text |
-| `implicitRole` | Roles of the element's native role |
-| `redundantAria` | ARIA stating what is stated already |
-| `whitespace` | Whitespace not rendered |
+| `attribute` | Removes browser instructions (e.g., `style`, `loading`, `nonce`), event handler attributes and framework attributes (e.g., `data-v-*`), as they say nothing about content: `<p style="…" data-v-7f3a2b>` → `<p>`. |
+| `comment` | Removes comments, as they are not part of the rendered page: `<!-- Pizza menu -->` → (removed). |
+| `defaultAttribute` | Removes attributes set to their default value, as they state what applies anyway: `<button type="submit">` → `<button>`. |
+| `element` | Removes scripts, styles, `noscript`, templates and resource links (structured data is kept), as they carry behaviour or presentation rather than content: `<script>…</script>` → (removed). |
+| `emptyAttribute` | Removes empty attributes that mean nothing when empty, keeping those that do (e.g., `alt=""`): `class=""` → (removed). |
+| `emptyImage` | Removes images with neither a telling source nor a label, including tracking pixels, as they convey nothing: `<img src="t.gif" width="1" height="1">` → (removed). |
+| `emptyNode` | Removes elements without attributes or content, and empty text, while an inline element with only whitespace becomes a space: `<span></span>` → (removed). |
+| `implicitRole` | Removes a role equal to the element's native role, as it repeats what the tag states: `<ul role="list">` → `<ul>`. |
+| `redundantAria` | Removes ARIA that restates default values, native states or the content: `<span aria-hidden="false">` → `<span>`. |
+| `whitespace` | Collapses whitespace the browser does not render, across text nodes and element boundaries: `<p>⏎  Mozzarella,   tomatoes</p>` → `<p>Mozzarella, tomatoes</p>`. |
 
 ##
 
@@ -186,8 +186,8 @@ npm run test:<SUITE> -- [<FLAG>*]
 
 | Suite | Note |
 | :- | :- |
-| `idiomize` | _Fixtures by group (`test/idiomize/<GROUP>/*.test.html`), cases in `test/idiomize.cases.test.js`_ |
-| `idiomizeElement` | _Single element application and own traversal (`test/idiomizeElement/*.test.html`)_ |
+| `idiomize` | Fixtures by group (`test/idiomize/<GROUP>/*.test.html`), cases in `test/idiomize.cases.test.js` |
+| `idiomizeElement` | Single element application and own traversal (`test/idiomizeElement/*.test.html`) |
 
 | Flag | Description | Default |
 | :- | :- | :- |
